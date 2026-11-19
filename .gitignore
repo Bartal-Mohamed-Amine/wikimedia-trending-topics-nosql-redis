@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.env
+venv/
+env/
+ENV/
+data/raw/*.gz
+data/raw/*.dump
+*.log
+.DS_Store
+.pytest_cache/
+.coverage
+htmlcov/

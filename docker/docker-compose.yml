@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  # 1. Base de données NoSQL Clé-Valeur Redis (avec modules RedisBloom & TimeSeries)
+  redis:
+    image: redis/redis-stack-server:latest
+    container_name: wiki-redis-nosql
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: >
+      redis-server
+      --save 60 1
+      --appendonly yes
+      --appendfsync everysec
+      --maxmemory 1gb
+      --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # 2. Interface Graphique Web Redis Commander (Visualisation des clés NoSQL dans le navigateur)
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: wiki-redis-ui
+    restart: always
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis
+
+  # 3. API REST FastAPI connectée à Redis
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: wiki-api-service
+    restart: always
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    ports:
+      - "8000:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+volumes:
+  redis_data:
