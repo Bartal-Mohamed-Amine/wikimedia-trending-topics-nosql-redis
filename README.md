@@ -1,50 +1,64 @@
-# Trending-Topics Engine — Encyclopédie en ligne NoSQL Redis
+# Trending-Topics Engine — Wikimedia Pageviews + Redis (NoSQL clé-valeur)
 
-> Moteur de détection de tendances virales en temps réel sur les pageviews Wikimedia, basé sur **Redis** (Key-Value NoSQL).
+Moteur de classement et de détection de tendances sur les **dumps horaires officiels Wikimedia Pageviews**
+(<https://dumps.wikimedia.org/other/pageviews/>), stockés dans **Redis**.
+
+> **Toutes les données sont réelles.** Le projet ne génère, ne simule et n'injecte aucune donnée.
+> Si un dump est introuvable ou injoignable, le téléchargeur s'arrête avec une erreur explicite : il ne
+> bascule jamais sur des données fabriquées.
+
+---
+
+## ⚠️ Les dumps ne sont PAS dans le dépôt (ni sur le Drive)
+
+Chaque fichier horaire (`pageviews-AAAAMMJJ-HH0000.gz`) pèse typiquement plusieurs dizaines de Mo ; quelques jours
+de données représentent plusieurs Go. Ils sont exclus de Git (`.gitignore` : `*.gz`, `data/raw/`, `data/processed/`)
+et de l'image Docker (`.dockerignore`). **Ne les déposez pas sur le Drive partagé** : chaque membre de l'équipe
+les télécharge en local avec la commande de l'étape 3.
 
 ---
 
 ## Architecture
 
 ```
-Dumps Wikimedia (.gz, horaires)
-   → Nettoyage & décompression
-   → Ingestion Redis (pipeliné)
-   → Sorted Sets + HyperLogLog + TTL
-   → Top-K, Spikes, Rolling 24h
-   → CLI + REST API
+dumps.wikimedia.org (.gz horaires)
+  → data/downloader.py   téléchargement + vérification gzip + cache dans data/raw/
+  → data/cleaner.py      projets ciblés (en/fr/es/de + .m), décodage des titres, rejet des pages techniques, fusion desktop+mobile
+  → src/ingester.py      écriture Redis heure par heure, dans l'ordre chronologique (pipelining)
+  → Redis                STRING / ZSET / HYPERLOGLOG / LIST / SET avec TTL
+  → src/queries.py       12 requêtes ; src/spike_detector.py : détection de pics
+  → CLI (src/cli.py)  +  API REST (src/api.py)
 ```
 
-**Structures Redis utilisées :**
-
-| Structure | Commandes Redis | Usage |
+| Structure Redis | Commandes | Usage |
 |---|---|---|
-| `STRING` | `SET` / `GET` / `EX` | Compteurs de vues + TTL automatique |
-| `SORTED SET` | `ZADD` / `ZRANGE REV` / `ZREVRANK` | Top-K horaire par langue |
-| `SORTED SET` | `ZUNIONSTORE` | Agrégat glissant 24 heures |
-| `HYPERLOGLOG` | `PFADD` / `PFCOUNT` | Cardinalité articles distincts (±0.8%, 12 Ko) |
-| `LIST` | `RPUSH` | Historique des heures ingérées |
+| `STRING` | `SET … EX` / `GET` | Vues exactes par article, langue et heure (TTL 48 h) ; totaux par langue (TTL 7 j) |
+| `ZSET` | `ZADD` / `ZRANGE … REV` / `ZREVRANK` / `ZRANGEBYSCORE` | Classement horaire par langue et global (TTL 48 h) |
+| `ZSET` | `ZUNIONSTORE` | Agrégat glissant 24 h par langue (TTL 7 j) |
+| `HYPERLOGLOG` | `PFADD` / `PFCOUNT` | Nombre d'articles distincts de l'heure (TTL 48 h) |
+| `LIST` / `SET` | `RPUSH` / `SADD` | Métadonnées : heures ingérées, langues |
+
+Détail des clés : `src/models.py` et `reports/rapport_B_modele_requetes.md`.
 
 ---
 
 ## Prérequis
 
-- Docker Desktop (pour Redis + Redis Commander)
 - Python 3.11+
+- Un **vrai serveur Redis** (Docker Desktop recommandé). Il n'y a plus de repli silencieux sur un émulateur :
+  les mesures de latence/débit/mémoire n'auraient aucun sens dessus.
+- Accès Internet à `dumps.wikimedia.org` et de l'espace disque pour les dumps.
 
 ---
 
-## Installation et Lancement
+## Installation et lancement
 
-### 1. Démarrer Redis via Docker
+### 1. Démarrer Redis
 
 ```bash
-docker compose -f docker/docker-compose.yml up -d
+docker compose -f docker/docker-compose.yml up -d redis redis-commander
 ```
-
-Accès :
-- **Redis Commander** (UI web) : http://localhost:8081
-- **Redis CLI** : `docker exec -it wiki-redis-nosql redis-cli`
+Redis Commander (interface web) : <http://localhost:8081>
 
 ### 2. Installer les dépendances Python
 
@@ -52,101 +66,67 @@ Accès :
 pip install -r requirements.txt
 ```
 
-### 3. Générer le jeu de données Wikimedia (4 jours, 4 langues)
+### 3. Télécharger de vrais dumps Wikimedia (en local)
 
 ```bash
-python -m data.dataset_generator
+python -m src.cli --download --start AAAA-MM-JJTHH --hours N
+# exemple : 26 heures consécutives à partir du 17 novembre 2026 à 00h UTC
+python -m src.cli --download --start 2026-11-17T00 --hours 26
 ```
+- `--start` est une heure **UTC**. Choisissez une période **déjà publiée** : un dump récent peut ne pas
+  encore être disponible (erreur HTTP 404 explicite dans ce cas).
+- Pour les benchmarks et la détection de pics, prévoyez **au moins 26 heures consécutives**
+  (le détecteur exige 6 h d'historique ; le Top-24 h et les benchmarks sont plus parlants avec ≥ 24 h).
+  Le sujet demande 3 à 7 jours : `--hours 72` à `--hours 168`.
+- Les fichiers déjà téléchargés sont réutilisés : relancer la même commande reprend là où elle s'est arrêtée.
+- Un fichier n'est enregistré dans `data/raw/` qu'après téléchargement complet **et** lecture gzip réussie.
 
-### 4. Ingérer les données dans Redis
+### 4. Ingérer dans Redis
 
 ```bash
 python -m src.cli --ingest
 ```
+Écrit aussi `reports/results/ingestion_summary.md` (lignes lues, rejetées par catégorie, débit : **mesures réelles**
+pour le rapport A). Seuil de stockage par page : `--min-views` (défaut : 5 vues dans l'heure, voir *Choix de conception*).
 
-### 5. Interroger Redis en ligne de commande
-
-```bash
-# Top-10 de la dernière heure (anglais)
-python -m src.cli --top 10 --lang en
-
-# Top-10 sur 24 heures glissantes (français)
-python -m src.cli --top24h 10 --lang fr
-
-# Détecter les tendances virales
-python -m src.cli --spikes --lang en
-
-# Répartition du trafic par langue
-python -m src.cli --market-share
-```
-
-### 6. Lancer l'API REST
+### 5. Interroger
 
 ```bash
-uvicorn src.api:app --reload
-# Docs : http://localhost:8000/docs
+python -m src.cli --top 10 --lang en        # Top-10 de la dernière heure
+python -m src.cli --top24h 10 --lang fr     # Top-10 sur 24 h glissantes
+python -m src.cli --spikes --lang en        # pics de trafic
+python -m src.cli --market-share            # répartition du trafic par langue
+python -m src.cli --article Python_(programming_language) --lang en
+python demo.py --no-ingest                  # démonstration complète sur ce qui est dans Redis
 ```
 
-Endpoints disponibles :
-- `GET /api/top-k/{lang}?k=10` — Top-K dernière heure
-- `GET /api/top-k-24h/{lang}?k=10` — Top-K 24h glissantes
-- `GET /api/top-k-global?k=10` — Top-K toutes langues
-- `GET /api/article/{lang}/{article}` — Détail d'un article
-- `GET /api/spikes/{lang}` — Détection de pics viraux
-- `GET /api/market-share` — Parts de marché par langue
+### 6. API REST
+
+```bash
+uvicorn src.api:app --reload      # documentation : http://localhost:8000/docs
+```
+`GET /api/top-k/{lang}` · `/api/top-k-24h/{lang}` · `/api/top-k-global` · `/api/article/{lang}/{article}` ·
+`/api/spikes/{lang}` · `/api/market-share` · `/api/health`
+
+### 7. Requêtes `redis-cli` (lecture seule)
+
+Voir `scripts/redis_demo_commands.redis` : il ne contient que des lectures sur les données déjà ingérées
+(instructions d'utilisation en tête de fichier).
 
 ---
 
-## Requêtes Redis directes (redis-cli)
+## Benchmarks (dumps réels + vrai Redis requis)
+
+Chaque benchmark écrit ses mesures dans `reports/results/*.md|json` (avec version de Redis, machine, fichiers utilisés).
+Ils utilisent la **base Redis n° 15** (`REDIS_BENCH_DB`) : leur `FLUSHDB` ne touche pas vos données (base 0).
 
 ```bash
-# Se connecter au serveur Redis
-docker exec -it wiki-redis-nosql redis-cli
-
-# Top-5 de la dernière heure
-ZRANGE wiki:zset:hourly:{en}:2026-03-01T14 0 4 REV WITHSCORES
-
-# Top-5 sur 24h glissantes
-ZRANGE wiki:zset:rolling24h:{en}:2026-03-01T14 0 4 REV WITHSCORES
-
-# Vues exactes d'un article (O(1))
-GET wiki:views:{en}:2026-03-01T14:Artificial_intelligence
-
-# Rang d'un article dans le classement
-ZREVRANK wiki:zset:hourly:{en}:2026-03-01T14 "ChatGPT"
-
-# Articles entre 4000 et 15000 vues
-ZRANGEBYSCORE wiki:zset:hourly:{en}:2026-03-01T14 4000 15000 WITHSCORES
-
-# Cardinalité estimée (HyperLogLog)
-PFCOUNT wiki:hll:unique:{en}:2026-03-01T14
-
-# TTL restant d'une clé
-TTL wiki:zset:hourly:{en}:2026-03-01T14
-
-# Mémoire consommée par Redis
-INFO memory
+python -m src.benchmark.bench_ingestion --hours 3          # sans vs avec pipelining
+python -m src.benchmark.bench_variants --max-records 50000 # STRING par article vs HASH par heure
+python -m src.benchmark.bench_queries --lang en            # latence des 12 requêtes (après --ingest)
+python -m src.probabilistic.benchmark_probabilistic --hours 3 --lang en
 ```
-
-Ou exécuter le script complet de démo :
-```bash
-docker exec -i wiki-redis-nosql redis-cli < scripts/redis_demo_commands.redis
-```
-
----
-
-## Benchmarks
-
-```bash
-# Benchmark ingestion (Sans vs Avec Pipelining)
-python -m src.benchmark.bench_ingestion
-
-# Benchmark variantes de conception (String vs Hash)
-python -m src.benchmark.bench_variants
-
-# Benchmark structures probabilistes (HLL, CMS, Bloom, Space-Saving)
-python -m src.probabilistic.benchmark_probabilistic
-```
+Les durées dépendent du volume réel des dumps (millions de lignes par heure) ; réduisez `--hours` / `--max-records` au besoin.
 
 ---
 
@@ -155,69 +135,65 @@ python -m src.probabilistic.benchmark_probabilistic
 ```bash
 python -m pytest tests/ -v
 ```
-
-Résultats : 6/6 tests passent ✅
-
----
-
-## Structure du Projet
-
-```
-nosql project/
-├── data/
-│   ├── raw/                     # Dumps horaires Wikimedia (.gz)
-│   ├── cleaner.py               # Nettoyage et normalisation des données
-│   ├── dataset_generator.py     # Générateur de données réalistes (Zipf + circadien)
-│   └── downloader.py            # Téléchargeur officiel Wikimedia + fallback synthétique
-├── src/
-│   ├── config.py                # Configuration centrale (TTL, langues, seuils)
-│   ├── models.py                # Namespace de clés Redis standardisées
-│   ├── redis_client.py          # Connexion Redis (avec fallback FakeRedis)
-│   ├── ingester.py              # Ingestion chronologique pipeliné
-│   ├── queries.py               # 12 requêtes analytiques Redis
-│   ├── spike_detector.py        # Détection de pics (Z-Score + ratio)
-│   ├── cli.py                   # Interface CLI interactive
-│   ├── api.py                   # API REST FastAPI
-│   ├── benchmark/
-│   │   ├── bench_ingestion.py   # Benchmark pipeline vs unitaire
-│   │   ├── bench_queries.py     # Benchmark latence des requêtes
-│   │   └── bench_variants.py    # Benchmark String vs Hash
-│   └── probabilistic/
-│       ├── hyperloglog.py       # HyperLogLog (m=16384 registres)
-│       ├── count_min_sketch.py  # Count-Min Sketch (ε=0.002, δ=0.01)
-│       ├── bloom_filter.py      # Bloom Filter (FPR=1%)
-│       ├── space_saving.py      # Space-Saving Top-K Heavy Hitters
-│       └── benchmark_probabilistic.py  # Benchmark comparatif
-├── scripts/
-│   └── redis_demo_commands.redis  # Commandes redis-cli pures (démo)
-├── reports/
-│   ├── rapport_A_donnees_ingestion.md
-│   ├── rapport_B_modele_requetes.md
-│   ├── rapport_C_probabiliste_spikes.md
-│   └── rapport_D_performance_distribution.md
-├── tests/
-│   └── test_engine.py           # Suite de tests (6 tests)
-├── docker/
-│   ├── Dockerfile
-│   └── docker-compose.yml       # Redis + Redis Commander + API
-├── requirements.txt
-└── README.md
-```
+- Les tests unitaires utilisent de **minuscules fixtures écrites à la main au format exact d'un dump**
+  (`<domaine> <titre> <vues> <octets>`) et `fakeredis` comme double de test. Ce ne sont pas des données de trafic
+  et elles ne servent jamais à produire des résultats de rapport.
+- Deux tests d'intégration lisent de **vrais dumps** s'ils sont présents dans `data/raw/` ; sinon ils sont ignorés
+  (« skipped »), jamais simulés.
+- Un test vérifie qu'aucun code de génération de données ne subsiste (`dataset_generator`, `force_synthetic`, …).
 
 ---
 
-## Résultats des Benchmarks
+## Configuration (variables d'environnement)
 
-### Pipelining Redis
-| Mode | Débit | Latence p50 | Accélération |
-|---|---|---|---|
-| Sans pipelining | 2 351 art/s | 34.6 ms | — |
-| Avec pipelining (batch=1000) | 3 491 art/s | 23.3 ms | **×1.5** |
-
-### Structures Probabilistes vs Exactes
-| Structure | Gain Mémoire | Précision |
+| Variable | Défaut | Rôle |
 |---|---|---|
-| HyperLogLog | ÷18× | 0.38% erreur |
-| Count-Min Sketch | ÷12.6× | MAE: 2.1 vues |
-| Space-Saving (Top-20) | ÷71× | 90% précision |
-| Bloom Filter | ÷57.8× | FPR: 1.24% |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_DB` / `REDIS_PASSWORD` | `localhost` / `6379` / `0` / — | Connexion Redis |
+| `REDIS_BENCH_DB` | `15` | Base dédiée aux benchmarks (effacée à chaque benchmark) |
+| `MIN_VIEWS_PER_HOUR` | `5` | Vues minimales dans l'heure pour stocker une page |
+| `WIKIMEDIA_DUMPS_URL` | `https://dumps.wikimedia.org/other/pageviews` | Racine des dumps |
+| `WIKIMEDIA_USER_AGENT` | identifie le projet | User-Agent des téléchargements |
+| `WIKIMEDIA_TIMEOUT` | `60` | Délai réseau (s) |
+
+Seuils de détection de pics, TTL et langues : `src/config.py`.
+
+---
+
+## Choix de conception à connaître
+
+- **Seuil `MIN_VIEWS_PER_HOUR`** : un dump horaire réel contient des millions de lignes ; seules les pages atteignant
+  le seuil ont leurs clés (`STRING`, `ZSET`). Les **totaux par langue** et le **HyperLogLog** couvrent *toutes* les pages
+  nettoyées. Un Top-K est donc exact tant que K reste au-dessus du seuil.
+- **Nettoyage** : seuls les codes de domaine `xx` et `xx.m` des langues ciblées sont conservés (les autres projets,
+  p. ex. Wikibooks `en.b`, sont rejetés) ; desktop et mobile sont additionnés.
+- **Détecteur de pics** : la baseline n'utilise que les heures réellement ingérées (une heure absente n'est pas comptée
+  comme 0) et exige 6 h d'historique ; sinon il ne rend aucun verdict. Les pics affichés sont ceux des données.
+- **Éviction Redis** (`docker-compose.yml`) : `volatile-ttl` avec `--maxmemory 2gb` ; ajustez à votre RAM.
+
+---
+
+## Structure du projet
+
+```
+├── data/
+│   ├── downloader.py            # téléchargement des dumps réels (cache, vérification gzip, erreurs explicites)
+│   ├── cleaner.py               # nettoyage des lignes de dump + compteurs de rejet
+│   ├── raw/                     # dumps .gz téléchargés (ignoré par Git)
+│   └── processed/               # réservé (ignoré par Git)
+├── src/
+│   ├── config.py · models.py · redis_client.py
+│   ├── ingester.py · queries.py · spike_detector.py
+│   ├── cli.py · api.py
+│   ├── benchmark/               # bench_ingestion · bench_queries · bench_variants · common
+│   └── probabilistic/           # HyperLogLog · Count-Min Sketch · Bloom · Space-Saving · benchmark
+├── scripts/redis_demo_commands.redis   # requêtes redis-cli en lecture seule
+├── reports/                     # rapports A à D + rapport complet ; results/ = mesures générées par les benchmarks
+├── tests/test_engine.py
+├── docker/ (Dockerfile, docker-compose.yml) · .dockerignore · .gitignore
+├── demo.py · lancer.bat (menu Windows) · requirements.txt
+```
+
+## Résultats
+
+Aucun résultat chiffré n'est écrit à la main dans ce dépôt. Les mesures proviennent de `reports/results/`, générées par
+les commandes ci-dessus sur vos dumps réels ; les rapports expliquent la méthode et renvoient vers ces fichiers.

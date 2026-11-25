@@ -1,176 +1,113 @@
-# Rapport B — Modèle de Données et Requêtes
-## Trending-Topics Engine — Encyclopédie en ligne (Redis Key-Value NoSQL)
+# Rapport B — Modèle de données et requêtes
+## Trending-Topics Engine — Wikimedia Pageviews + Redis
+
+> Données : dumps horaires officiels Wikimedia (voir rapport A). Les exemples ci-dessous utilisent des
+> **espaces réservés** (`<HEURE>`, `<ARTICLE>`, `<vues>`) : aucune valeur de trafic n'est inventée.
+> Les mesures de latence sont dans `reports/results/bench_queries.md` et `bench_variants.md`.
 
 ---
 
-## 1. Besoins Fonctionnels
+## 1. Besoins
 
-| Besoin | Description |
+| N° | Besoin |
 |---|---|
-| **N1** | Calculer le Top-10 des articles les plus vus sur la **dernière heure** par langue |
-| **N2** | Calculer le Top-10 sur une **fenêtre glissante de 24 heures** |
-| **N3** | Accéder en **O(1)** au nombre exact de vues d'un article donné |
-| **N4** | Obtenir le **rang** d'un article dans son classement horaire |
-| **N5** | Visualiser l'**évolution temporelle** (série chronologique) d'un article |
-| **N6** | **Comparer** plusieurs articles sur une même fenêtre temporelle |
-| **N7** | Mesurer la **répartition du trafic** entre les 4 langues |
-| **N8** | Estimer la **cardinalité** d'articles distincts (sans tout stocker) |
-| **N9** | Trouver les articles dans une **plage de popularité** donnée |
-| **N10** | Identifier les articles **les plus volatils** (forte variance de vues) |
-| **N11** | Détecter automatiquement les **tendances virales** (spikes) |
-| **N12** | Nettoyage automatique des données obsolètes via **TTL** |
+| N1 | Top-K des articles les plus vus sur la **dernière heure**, par langue |
+| N2 | Top-K sur une **fenêtre glissante de 24 h** |
+| N3 | Nombre exact de vues d'un article pour une heure, en O(1) |
+| N4 | **Rang** d'un article dans le classement horaire |
+| N5 | **Série temporelle** d'un article |
+| N6 | **Comparaison** de plusieurs articles |
+| N7 | **Répartition du trafic** entre les langues |
+| N8 | **Cardinalité** estimée des articles distincts |
+| N9 | Articles dans une **plage de vues** |
+| N10 | Articles les plus **volatils** |
+| N11 | Détection de **pics** (rapport C) |
+| N12 | **Nettoyage automatique** des données anciennes (TTL) |
 
 ---
 
-## 2. Modèle de Données Redis — Conventions de Clés
+## 2. Modèle de données Redis (`src/models.py`)
 
-> [!IMPORTANT]
-> Tous les préfixes suivent la convention `wiki:<type>:<{lang}>:<heure>:<article>`.
-> Les `{lang}` entre accolades sont des **hash tags Redis Cluster** : ils garantissent que toutes les clés d'une même langue sont sur le même shard.
+Convention : `wiki:<type>:<…>`. L'accolade `{lang}` est un **hash tag** Redis Cluster : le calcul du slot ne porte
+que sur le texte entre accolades, donc toutes les clés d'une même langue vont sur le même slot (voir rapport D).
+Heure au format `AAAA-MM-JJTHH` (UTC).
 
-### 2.1 Compteurs scalaires de vues (STRING)
-```
-wiki:views:{lang}:{YYYY-MM-DDTHH}:{Titre_Article}  → <int>
-```
-**Exemple :**
-```redis
-SET wiki:views:{en}:2026-03-01T14:Artificial_intelligence 4520 EX 172800
-GET wiki:views:{en}:2026-03-01T14:Artificial_intelligence
-→ "4520"
-```
-- Complexité : **O(1)** lecture/écriture
-- TTL : **48 heures** (expire automatiquement)
-
----
-
-### 2.2 Sorted Sets horaires par langue (SORTED SET)
-```
-wiki:zset:hourly:{lang}:{YYYY-MM-DDTHH}
-  membre: "Titre_Article"   score: <nb_vues>
-```
-**Exemple :**
-```redis
-ZADD wiki:zset:hourly:{en}:2026-03-01T14 12450 "James_Webb_Space_Telescope"
-ZADD wiki:zset:hourly:{en}:2026-03-01T14 4520  "Artificial_intelligence"
-ZRANGE wiki:zset:hourly:{en}:2026-03-01T14 0 9 REV WITHSCORES
-```
-- Complexité insertion : **O(log N)**
-- Complexité Top-K : **O(log N + K)**
-- TTL : **48 heures**
-
----
-
-### 2.3 Sorted Set global multi-langues (SORTED SET)
-```
-wiki:zset:hourly:global:{YYYY-MM-DDTHH}
-  membre: "lang:Titre_Article"   score: <nb_vues>
-```
-**Exemple :**
-```redis
-ZADD wiki:zset:hourly:global:2026-03-01T14 12450 "en:James_Webb_Space_Telescope"
-ZADD wiki:zset:hourly:global:2026-03-01T14 5410  "fr:Kylian_Mbappé"
-ZRANGE wiki:zset:hourly:global:2026-03-01T14 0 9 REV WITHSCORES
-```
-
----
-
-### 2.4 Agrégat glissant 24 heures (SORTED SET calculé)
-```
-wiki:zset:rolling24h:{lang}:{YYYY-MM-DDTHH}
-```
-Produit par `ZUNIONSTORE` sur les 24 derniers Sorted Sets horaires :
-```redis
-ZUNIONSTORE wiki:zset:rolling24h:{en}:2026-03-01T14 24 \
-  wiki:zset:hourly:{en}:2026-03-01T13 \
-  wiki:zset:hourly:{en}:2026-03-01T12 \
-  ... (22 clés supplémentaires)
-EXPIRE wiki:zset:rolling24h:{en}:2026-03-01T14 604800
-```
-- TTL : **7 jours**
-
----
-
-### 2.5 HyperLogLog pour cardinalité (HYPERLOGLOG)
-```
-wiki:hll:unique:{lang}:{YYYY-MM-DDTHH}
-```
-```redis
-PFADD wiki:hll:unique:{en}:2026-03-01T14 "Artificial_intelligence"
-PFCOUNT wiki:hll:unique:{en}:2026-03-01T14
-→ 1024   (estimation ±0.81%)
-```
-- Empreinte mémoire : **12 Ko constant** (peu importe le nombre d'articles)
-
----
-
-## 3. Les 12 Requêtes Implémentées
-
-| # | Nom | Commandes Redis | Complexité |
+| Clé | Type | Contenu | TTL |
 |---|---|---|---|
-| **R1** | Top-K dernière heure (par langue) | `ZRANGE ... REV WITHSCORES` | O(log N + K) |
-| **R2** | Top-K 24h glissantes | `ZUNIONSTORE` + `ZRANGE REV` | O(N log N) puis O(K) |
-| **R3** | Top-K global toutes langues | `ZRANGE global_key REV` | O(log N + K) |
-| **R4** | Vues exactes d'un article | `GET wiki:views:{lang}:{h}:{art}` | O(1) |
-| **R5** | Historique temporel (série chronologique) | Pipeline de 24× `GET` | O(H) pipeline |
-| **R6** | Comparaison multi-articles | Pipelines `GET` multiples | O(H × A) |
-| **R7** | Volume total par langue | Pipeline `GET` × 4 langues | O(1) |
-| **R8** | Part de marché des langues (%) | `GET` × 4 + calcul | O(1) |
-| **R9** | Rang d'un article dans le classement | `ZREVRANK` | O(log N) |
-| **R10** | Cardinalité d'articles distincts | `PFCOUNT` | O(1) |
-| **R11** | Articles les plus volatils (variance) | `ZRANGE` + pipeline `GET` | O(K × H) |
-| **R12** | Articles dans une plage de vues | `ZRANGEBYSCORE min max` | O(log N + M) |
+| `wiki:views:{lang}:<HEURE>:<ARTICLE>` | STRING | vues exactes (desktop + mobile) | 48 h |
+| `wiki:zset:hourly:{lang}:<HEURE>` | ZSET | membre = article, score = vues | 48 h |
+| `wiki:zset:hourly:global:<HEURE>` | ZSET | membre = `lang:article`, score = vues | 48 h |
+| `wiki:zset:rolling24h:{lang}:<HEURE>` | ZSET | somme des 24 dernières heures présentes (`ZUNIONSTORE`) | 7 j |
+| `wiki:hll:unique:{lang}:<HEURE>` | HYPERLOGLOG | articles distincts de l'heure | 48 h |
+| `wiki:stats:total_views:{lang}:<HEURE>` | STRING | total de vues de la langue (toutes pages nettoyées) | 7 j |
+| `wiki:meta:latest_hour` | STRING | dernière heure ingérée | — |
+| `wiki:meta:ingested_hours` | LIST | heures ingérées (sans doublon) | — |
+| `wiki:meta:languages` | SET | langues ingérées | — |
 
-### Exemples de requêtes redis-cli
-
-```redis
-# R1 — Top-5 dernière heure pour l'anglais
-ZRANGE wiki:zset:hourly:{en}:2026-03-01T14 0 4 REV WITHSCORES
-
-# R2 — Top-5 sur 24h glissantes
-ZRANGE wiki:zset:rolling24h:{en}:2026-03-01T14 0 4 REV WITHSCORES
-
-# R4 — Vues exactes (O(1))
-GET wiki:views:{en}:2026-03-01T14:Artificial_intelligence
-
-# R9 — Rang d'un article (1-based)
-ZREVRANK wiki:zset:hourly:{en}:2026-03-01T14 "ChatGPT"
-
-# R10 — Cardinalité HyperLogLog
-PFCOUNT wiki:hll:unique:{en}:2026-03-01T14
-
-# R12 — Articles entre 4000 et 15000 vues
-ZRANGEBYSCORE wiki:zset:hourly:{en}:2026-03-01T14 4000 15000 WITHSCORES
-```
+Remarques de conception :
+- Seules les pages avec au moins `MIN_VIEWS_PER_HOUR` vues dans l'heure ont une clé `STRING` et un membre de ZSET ;
+  totaux et HyperLogLog couvrent toutes les pages nettoyées.
+- Le ZSET global n'a pas de hash tag : il vit sur son propre slot.
+- La variante « HASH par heure » (`wiki:hash:views:{lang}:<HEURE>`) est décrite dans `RedisKeys` mais **n'est pas utilisée**
+  par l'ingestion ; elle est comparée dans `src/benchmark/bench_variants.py`.
 
 ---
 
-## 4. Nettoyage Automatique par TTL
+## 3. Les 12 requêtes (`src/queries.py`)
 
-Redis permet une **expiration automatique sans tâche planifiée** :
+| # | Requête | Commandes Redis | Complexité |
+|---|---|---|---|
+| R1 | Top-K dernière heure | `ZRANGE … REV WITHSCORES` | O(log N + K) |
+| R2 | Top-K 24 h glissantes | lecture de `rolling24h` (créée par `ZUNIONSTORE` à l'ingestion, ou à la demande si absente) | lecture O(log N + K) ; union O(Σ tailles + M log M) |
+| R3 | Top-K global multi-langues | `ZRANGE` sur le ZSET global | O(log N + K) |
+| R4 | Vues exactes d'un article | `GET` | O(1) |
+| R5 | Historique sur H heures | H × `GET` en pipeline | O(H) commandes, 1 aller-retour |
+| R6 | Comparaison de plusieurs articles | R5 pour chaque article | O(A × H) |
+| R7 | Volume total par langue | `GET` par langue en pipeline | O(L) |
+| R8 | Part de trafic par langue | R7 + calcul applicatif | O(L) |
+| R9 | Rang d'un article | `ZREVRANK` | O(log N) |
+| R10 | Articles distincts estimés | `PFCOUNT` | O(1) |
+| R11 | Articles volatils (coefficient de variation) | Top-K + R5 par candidat + écart-type (numpy) | O(C × H) |
+| R12 | Articles dans une plage de vues | `ZRANGEBYSCORE` | O(log N + M) |
 
-| Clé | TTL | Raison |
-|---|---|---|
-| `wiki:views:{lang}:{hour}:{art}` | 48h | Données brutes à court terme |
-| `wiki:zset:hourly:{lang}:{hour}` | 48h | Classement horaire périmé après 2j |
-| `wiki:zset:hourly:global:{hour}` | 48h | Idem |
-| `wiki:hll:unique:{lang}:{hour}` | 48h | HLL non nécessaire après 2j |
-| `wiki:zset:rolling24h:{lang}:{hour}` | 7j | Agrégat 24h conservé 1 semaine |
-| `wiki:stats:total_views:{lang}:{hour}` | 7j | Stats de langue conservées |
+N = taille du ZSET, K = résultats demandés, H = heures, L = langues, A = articles, C = candidats, M = résultats.
 
-Commande Redis pour vérifier le TTL restant :
-```redis
-TTL wiki:zset:hourly:{en}:2026-03-01T14
-→ 143872   (secondes restantes)
-```
+Interfaces : `python -m src.cli` (`--top`, `--top24h`, `--article`, `--spikes`, `--market-share`) et l'API REST
+(`/api/top-k/{lang}`, `/api/top-k-24h/{lang}`, `/api/top-k-global`, `/api/article/{lang}/{article}`,
+`/api/spikes/{lang}`, `/api/market-share`). Les requêtes `redis-cli` équivalentes (lecture seule) sont dans
+`scripts/redis_demo_commands.redis`.
+
+Performances mesurées : `reports/results/bench_queries.md` (p50/p95/p99 et débit de chacune des 12 requêtes
++ détection de pics, sur les données réelles ingérées).
 
 ---
 
-## 5. Alternatives Rejetées
+## 4. Nettoyage par TTL
 
-| Alternative | Raison du rejet |
+Redis supprime les clés expirées sans tâche planifiée : 48 h pour les compteurs et classements horaires, 7 j pour les
+agrégats et totaux (`HOURLY_RAW_TTL_SECONDS`, `DAILY_AGGREGATE_TTL_SECONDS`). Les TTL sont **relatifs à l'horloge de
+Redis**, pas à l'heure des données : si on ingère d'un coup des dumps vieux de plusieurs jours, ils vivent 48 h à
+partir de l'ingestion. Les clés `wiki:meta:*` n'expirent pas. `TTL <clé>` permet de vérifier.
+
+---
+
+## 5. Alternatives étudiées et écartées
+
+| Alternative | Raison |
 |---|---|
-| **MongoDB** | Requêtes Top-K nécessitent `$sort` + `$limit` sur agrégations — pas de Sorted Set natif, latence ×3-5 vs Redis |
-| **Cassandra** | Pas de structure d'ordre intégrée ; simuler un Top-K demande des lectures de partitions entières |
-| **Hash unique par heure** (HSET) | HGETALL pour construire le Top-K en mémoire applicative : O(N) au lieu de O(log N + K) ; pas de ZRANGE natif |
-| **Un seul Sorted Set global** (sans découpage horaire) | Impossible de faire du TTL par heure, pas de fenêtre glissante sans ZINCRBY + ZREMRANGEBYSCORE complexes |
-| **Compteurs incrémentiels (INCR)** seuls | Donne les totaux cumulés mais pas le classement en temps O(log N + K) ; nécessite un tri applicatif |
+| **Un seul HASH par (langue, heure)** | Accès O(1) par champ et très peu de clés, mais pas d'ordre : le Top-K impose `HGETALL` + tri côté application, ou un ZSET en plus (c'est la variante V2 de `bench_variants`). TTL par champ seulement avec les versions récentes de Redis (`HEXPIRE`, Redis ≥ 7.4) ; sinon la granularité du TTL est le hash entier. |
+| **Un ZSET global sans découpage horaire** | Pas de TTL par heure ; une fenêtre glissante exigerait des `ZINCRBY` et des `ZREMRANGEBYSCORE` à maintenir. |
+| **Compteurs `INCR` seuls** | Totaux cumulés sans classement : tri applicatif nécessaire. |
+| **Base documentaire (MongoDB)** | Possible (index sur heure, langue et vues), mais pas de structure ordonnée ni de HyperLogLog natifs ; le Top-K passe par une requête triée plutôt qu'une lecture directe de ZSET. Aucune mesure comparative n'a été faite dans ce projet. |
+| **Base colonnes larges (Cassandra)** | Le classement n'est pas natif : il faudrait modéliser le tri dans la clé de clustering. Aucune mesure comparative n'a été faite. |
+
+Variante retenue : **V1 (STRING par article + ZSET)**, pour le TTL individuel et la lecture O(1). Les mesures
+de la comparaison V1/V2 (écriture, lecture, nombre de clés, mémoire) sont dans `reports/results/bench_variants.md` ;
+la décision doit être confrontée à ces chiffres (la V2 utilise typiquement beaucoup moins de clés).
+
+---
+
+## 6. Limites
+- Top-K exact seulement au-dessus du seuil `MIN_VIEWS_PER_HOUR`.
+- R7/R8 comptent toutes les pages nettoyées (y compris sous le seuil).
+- Les titres sont ceux de Wikimedia (redirections et variantes de casse comprises).

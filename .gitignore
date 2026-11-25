@@ -1,3 +1,11 @@
+# --- Données Wikimedia : plusieurs Go, ne JAMAIS les versionner ni les mettre sur le Drive ---
+# Chacun télécharge les dumps en local : python -m src.cli --download --start AAAA-MM-JJTHH --hours N
+*.gz
+*.bz2
+data/raw/
+data/processed/
+
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
@@ -6,10 +14,13 @@ __pycache__/
 venv/
 env/
 ENV/
-data/raw/*.gz
-data/raw/*.dump
+.venv/
+
+# Divers
 *.log
 .DS_Store
 .pytest_cache/
 .coverage
 htmlcov/
+dump.rdb
+appendonly.aof

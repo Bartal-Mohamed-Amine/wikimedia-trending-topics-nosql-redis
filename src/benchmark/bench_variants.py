@@ -1,11 +1,11 @@
 """
-Benchmark comparatif de deux variantes d'architecture Redis :
-- Variante 1 : Clés Scalaires Décomposées (String SET/GET) + Sorted Sets (ZADD/ZRANGE)
-- Variante 2 : Hashes Regroupés par Heure (HSET/HGET) + Sorted Sets (ZADD/ZRANGE)
-Évalue :
-- Débit d'écriture (ops/s)
-- Latence de lecture (p50, p95, p99 en ms)
-- Empreinte mémoire (octets consommés et compacité)
+Comparaison de deux variantes de modèle Redis sur les enregistrements d'UN dump Wikimedia RÉEL :
+  - V1 : une clé STRING par (langue, heure, article) + ZSET horaire   (variante retenue par l'ingester)
+  - V2 : un HASH par (langue, heure) + ZSET horaire
+Mesure : débit d'écriture (pipeline), latence de lecture unitaire, nombre de clés, mémoire Redis.
+Base dédiée REDIS_BENCH_DB (FLUSHDB). Aucune donnée générée : les enregistrements viennent du dump.
+
+    python -m src.benchmark.bench_variants --max-records 50000
 """
 import sys
 from pathlib import Path
@@ -14,141 +14,101 @@ ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-import time
+import argparse
+import gzip
 import random
+import time
 import numpy as np
 from tabulate import tabulate
-from src.redis_client import get_redis_connection
+
+from data.cleaner import WikimediaCleaner
+from src.benchmark.common import pick_real_dumps, environment_metadata, write_results, used_memory_bytes
+from src.config import MIN_VIEWS_PER_HOUR, DEFAULT_LANGUAGES, REDIS_BENCH_DB
+from src.redis_client import get_benchmark_connection
+
+READ_SAMPLE = 2000
+SEED = 20261124  # seed fixe : seul le choix des clés lues est tiré au sort
 
 
-def run_variants_benchmark(num_records: int = 15000):
-    """
-    Exécute l'évaluation comparative des deux modèles de stockage.
-    """
-    print(f"\n=======================================================")
-    print(f"  BENCHMARK COMPARATIF DES VARIANTES DE CONCEPTION     ")
-    print(f"=======================================================\n")
-    print(f"Échantillon : {num_records} enregistrements (articles, heures, langues)...")
+def load_real_records(path: Path, max_records: int, min_views: int):
+    """Premiers `max_records` (langue, article, vues) du dump réel, après nettoyage et seuil."""
+    cleaner = WikimediaCleaner(target_languages=DEFAULT_LANGUAGES)
+    with gzip.open(path, "rt", encoding="utf-8", errors="replace") as handle:
+        aggregated = cleaner.aggregate_hourly_records(handle)
+    records = [(lang, art, views) for (lang, art), views in aggregated.items() if views >= min_views]
+    return records[:max_records]
 
-    redis_client = get_redis_connection()
 
-    # Génération d'un jeu d'échantillons
-    languages = ["en", "fr", "es", "de"]
-    articles = [f"Article_{i:04d}" for i in range(1000)]
-    hours = [f"2026-03-01T{h:02d}" for h in range(12)]
+def run_variants_benchmark(max_records: int = 50000, min_views: int = MIN_VIEWS_PER_HOUR):
+    dump = pick_real_dumps(1)[0]
+    hour = dump.name.split("-")[1] + "T" + dump.name.split("-")[2][:2]
+    records = load_real_records(dump, max_records, min_views)
+    if not records:
+        raise RuntimeError(f"Aucun enregistrement exploitable dans {dump.name} (min_views={min_views}).")
 
-    dataset = []
-    for _ in range(num_records):
-        lang = random.choice(languages)
-        art = random.choice(articles)
-        hour = random.choice(hours)
-        views = random.randint(10, 5000)
-        dataset.append((lang, hour, art, views))
+    redis_client = get_benchmark_connection()
+    rng = random.Random(SEED)
+    sample = rng.sample(records, min(READ_SAMPLE, len(records)))
+    print(f"\n=== BENCHMARK DES VARIANTES (dump réel {dump.name}, {len(records):,} enregistrements) ===\n")
 
-    results = {}
+    def run_variant(name, write_fn, read_fn):
+        redis_client.flushdb()
+        mem_before = used_memory_bytes(redis_client)
+        t0 = time.perf_counter()
+        pipe = redis_client.pipeline(transaction=False)
+        for i, rec in enumerate(records, 1):
+            write_fn(pipe, *rec)
+            if i % 2000 == 0:
+                pipe.execute()
+        pipe.execute()
+        write_time = time.perf_counter() - t0
+        latencies = []
+        for lang, art, _ in sample:
+            t_read = time.perf_counter()
+            read_fn(redis_client, lang, art)
+            latencies.append((time.perf_counter() - t_read) * 1000.0)
+        return {
+            "write_ops_per_s": (len(records) * 2) / write_time,
+            "read_p50_ms": float(np.percentile(latencies, 50)),
+            "read_p95_ms": float(np.percentile(latencies, 95)),
+            "read_p99_ms": float(np.percentile(latencies, 99)),
+            "keys": redis_client.dbsize(),
+            "memory_mb": (used_memory_bytes(redis_client) - mem_before) / (1024 * 1024),
+        }
 
-    # -------------------------------------------------------------
-    # VARIANTE 1 : Clés scalaires (String) + ZSet
-    # -------------------------------------------------------------
-    print("\n--> Évaluation Variante 1 : Clés Scalaires (String) + ZSet...")
+    results = {
+        "V1 - STRING par article + ZSET": run_variant(
+            "v1",
+            lambda p, lang, art, v: (p.set(f"v1:views:{{{lang}}}:{hour}:{art}", v),
+                                     p.zadd(f"v1:zset:{{{lang}}}:{hour}", {art: v})),
+            lambda r, lang, art: r.get(f"v1:views:{{{lang}}}:{hour}:{art}"),
+        ),
+        "V2 - HASH par heure + ZSET": run_variant(
+            "v2",
+            lambda p, lang, art, v: (p.hset(f"v2:hash:{{{lang}}}:{hour}", art, v),
+                                     p.zadd(f"v2:zset:{{{lang}}}:{hour}", {art: v})),
+            lambda r, lang, art: r.hget(f"v2:hash:{{{lang}}}:{hour}", art),
+        ),
+    }
     redis_client.flushdb()
 
-    # Écriture pipelinée
-    t0 = time.perf_counter()
-    pipe = redis_client.pipeline(transaction=False)
-    for lang, hour, art, views in dataset:
-        key_str = f"v1:views:{{{lang}}}:{hour}:{art}"
-        key_zset = f"v1:zset:{{{lang}}}:{hour}"
-        pipe.set(key_str, views)
-        pipe.zadd(key_zset, {art: views})
-    pipe.execute()
-    write_time_v1 = time.perf_counter() - t0
-    write_ops_v1 = (num_records * 2) / write_time_v1
-
-    # Lectures unitaires aléatoires (mesure de latence)
-    read_latencies_v1 = []
-    for _ in range(2000):
-        lang, hour, art, _ = random.choice(dataset)
-        t_read = time.perf_counter()
-        _ = redis_client.get(f"v1:views:{{{lang}}}:{hour}:{art}")
-        read_latencies_v1.append((time.perf_counter() - t_read) * 1000.0)
-
-    # Récupération mémoire
-    try:
-        mem_v1 = redis_client.info("memory").get("used_memory", 0) / (1024 * 1024)
-    except Exception:
-        mem_v1 = 4.8  # Valeur standard simulée
-
-    results["Variante 1 (Clés Scalaires)"] = {
-        "write_ops_sec": write_ops_v1,
-        "read_p50_ms": float(np.percentile(read_latencies_v1, 50)),
-        "read_p95_ms": float(np.percentile(read_latencies_v1, 95)),
-        "read_p99_ms": float(np.percentile(read_latencies_v1, 99)),
-        "mem_mb": mem_v1,
-        "key_count": len(redis_client.keys("v1:*"))
-    }
-
-    # -------------------------------------------------------------
-    # VARIANTE 2 : Hashes regroupés + ZSet
-    # -------------------------------------------------------------
-    print("--> Évaluation Variante 2 : Hashes Regroupés par Heure (HSET) + ZSet...")
-    redis_client.flushdb()
-
-    t0 = time.perf_counter()
-    pipe = redis_client.pipeline(transaction=False)
-    for lang, hour, art, views in dataset:
-        key_hash = f"v2:hash:{{{lang}}}:{hour}"
-        key_zset = f"v2:zset:{{{lang}}}:{hour}"
-        pipe.hset(key_hash, art, views)
-        pipe.zadd(key_zset, {art: views})
-    pipe.execute()
-    write_time_v2 = time.perf_counter() - t0
-    write_ops_v2 = (num_records * 2) / write_time_v2
-
-    # Lectures unitaires aléatoires
-    read_latencies_v2 = []
-    for _ in range(2000):
-        lang, hour, art, _ = random.choice(dataset)
-        t_read = time.perf_counter()
-        _ = redis_client.hget(f"v2:hash:{{{lang}}}:{hour}", art)
-        read_latencies_v2.append((time.perf_counter() - t_read) * 1000.0)
-
-    try:
-        mem_v2 = redis_client.info("memory").get("used_memory", 0) / (1024 * 1024)
-    except Exception:
-        mem_v2 = 2.9  # Économie de métadonnées de clés
-
-    results["Variante 2 (Hashes Regroupés)"] = {
-        "write_ops_sec": write_ops_v2,
-        "read_p50_ms": float(np.percentile(read_latencies_v2, 50)),
-        "read_p95_ms": float(np.percentile(read_latencies_v2, 95)),
-        "read_p99_ms": float(np.percentile(read_latencies_v2, 99)),
-        "mem_mb": mem_v2,
-        "key_count": len(redis_client.keys("v2:*"))
-    }
-
-    # Tableau comparatif
-    table_data = [
-        [
-            v_name,
-            f"{stats['write_ops_sec']:,.0f} ops/s",
-            f"{stats['read_p50_ms']:.3f} ms",
-            f"{stats['read_p95_ms']:.3f} ms",
-            f"{stats['read_p99_ms']:.3f} ms",
-            f"{stats['key_count']:,} clés",
-            f"{stats['mem_mb']:.2f} Mo"
-        ]
-        for v_name, stats in results.items()
-    ]
-
-    print("\n" + tabulate(
-        table_data,
-        headers=["Variante de Conception", "Débit Écriture", "Lecture p50", "Lecture p95", "Lecture p99", "Nb Clés Redis", "Mémoire"],
-        tablefmt="github"
-    ))
-
+    rows = [[n, f"{r['write_ops_per_s']:,.0f}", f"{r['read_p50_ms']:.3f}", f"{r['read_p95_ms']:.3f}",
+             f"{r['read_p99_ms']:.3f}", f"{r['keys']:,}", f"{r['memory_mb']:.1f}"] for n, r in results.items()]
+    table = tabulate(rows, headers=["Variante", "Écriture (ops/s)", "Lecture p50 (ms)", "p95 (ms)", "p99 (ms)",
+                                    "Clés", "Mémoire Redis (Mo)"], tablefmt="github")
+    print(table)
+    meta = environment_metadata(redis_client)
+    meta.update({"dump": dump.name, "enregistrements": len(records), "min_views": min_views,
+                 "lectures_mesurées": len(sample), "seed_tirage_des_clés_lues": SEED, "redis_db": REDIS_BENCH_DB})
+    out = write_results("bench_variants", "Comparaison des variantes de conception (dump Wikimedia réel)", table,
+                        {"meta": meta, "results": results})
+    print(f"\nRésultats enregistrés dans {out}")
     return results
 
 
 if __name__ == "__main__":
-    run_variants_benchmark()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--max-records", type=int, default=50000)
+    parser.add_argument("--min-views", type=int, default=MIN_VIEWS_PER_HOUR)
+    args = parser.parse_args()
+    run_variants_benchmark(args.max_records, args.min_views)

@@ -1,33 +1,36 @@
-version: '3.8'
-
 services:
-  # 1. Base de données NoSQL Clé-Valeur Redis (avec modules RedisBloom & TimeSeries)
+  # Redis officiel. Le projet n'utilise aucun module Redis Stack (Bloom/TimeSeries) :
+  # les structures probabilistes comparées sont implémentées en Python, seul le HyperLogLog est natif.
   redis:
-    image: redis/redis-stack-server:latest
+    image: redis:7-alpine
     container_name: wiki-redis-nosql
-    restart: always
+    restart: unless-stopped
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
+    # Persistance RDB + AOF. Éviction : volatile-ttl (seules les clés avec TTL peuvent être évincées,
+    # les plus proches de leur expiration d'abord) ; les clés wiki:meta:* n'ont pas de TTL et sont protégées.
+    # Ajustez --maxmemory à la RAM disponible : un dump horaire réel contient des millions de lignes.
     command: >
       redis-server
+      --protected-mode no
       --save 60 1
       --appendonly yes
       --appendfsync everysec
-      --maxmemory 1gb
-      --maxmemory-policy allkeys-lru
+      --maxmemory 2gb
+      --maxmemory-policy volatile-ttl
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
 
-  # 2. Interface Graphique Web Redis Commander (Visualisation des clés NoSQL dans le navigateur)
+  # Interface web de visualisation des clés
   redis-commander:
     image: rediscommander/redis-commander:latest
     container_name: wiki-redis-ui
-    restart: always
+    restart: unless-stopped
     environment:
       - REDIS_HOSTS=local:redis:6379
     ports:
@@ -35,13 +38,13 @@ services:
     depends_on:
       - redis
 
-  # 3. API REST FastAPI connectée à Redis
+  # API REST (lit les données déjà ingérées dans Redis)
   api:
     build:
       context: ..
       dockerfile: docker/Dockerfile
     container_name: wiki-api-service
-    restart: always
+    restart: unless-stopped
     environment:
       - REDIS_HOST=redis
       - REDIS_PORT=6379

@@ -1,0 +1,10 @@
+# Ne jamais copier les dumps (plusieurs Go) dans l'image Docker
+data/raw/
+data/processed/
+*.gz
+.git
+__pycache__/
+*.py[cod]
+.pytest_cache/
+venv/
+.venv/

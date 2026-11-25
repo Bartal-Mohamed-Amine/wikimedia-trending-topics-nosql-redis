@@ -1,6 +1,6 @@
 """
 Moteur de requêtes pour le Trending-Topics Engine.
-Implémente 12 requêtes analytiques en temps réel optimisées pour Redis.
+Implémente 12 requêtes analytiques optimisées pour Redis, sur les dumps horaires réels Wikimedia ingérés.
 """
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple, Any
@@ -21,6 +21,17 @@ class QueryEngine:
         """Récupère l'horodatage de la dernière tranche horaire ingérée."""
         val = self.redis.get(RedisKeys.latest_hour_key())
         return val if val else None
+
+    def get_languages(self) -> List[str]:
+        """Langues réellement ingérées (SET wiki:meta:languages), sinon langues par défaut."""
+        langs = self.redis.smembers(RedisKeys.languages_key())
+        ordered = [lang for lang in DEFAULT_LANGUAGES if lang in langs]
+        ordered += sorted(l for l in langs if l not in DEFAULT_LANGUAGES)
+        return ordered or list(DEFAULT_LANGUAGES)
+
+    def get_ingested_hours(self) -> List[str]:
+        """Heures présentes dans la liste de métadonnées (ordre d'ingestion)."""
+        return list(self.redis.lrange(RedisKeys.ingested_hours_key(), 0, -1))
 
     # -------------------------------------------------------------
     # Requête 1 : Top-K articles sur la dernière heure (par langue)
@@ -192,14 +203,15 @@ class QueryEngine:
         if not target_hour:
             return {}
 
+        languages = self.get_languages()
         pipe = self.redis.pipeline(transaction=False)
-        for lang in DEFAULT_LANGUAGES:
+        for lang in languages:
             pipe.get(RedisKeys.lang_total_views_key(lang, target_hour))
 
         values = pipe.execute()
         return {
             lang: int(v) if v is not None else 0
-            for lang, v in zip(DEFAULT_LANGUAGES, values)
+            for lang, v in zip(languages, values)
         }
 
     # -------------------------------------------------------------

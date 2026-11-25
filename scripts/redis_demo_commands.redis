@@ -1,68 +1,49 @@
-#!/bin/bash
 # ==============================================================================
-# SCRIPT DE REQUÊTES DIRECTES REDIS (CLI)
-# Ce fichier contient les commandes pures exécutées directement dans redis-cli
-# Exemple : redis-cli < scripts/redis_demo_commands.redis
+# REQUÊTES redis-cli EN LECTURE SEULE sur les données réelles déjà ingérées.
+# Aucune donnée n'est insérée à la main : ce fichier ne contient que des lectures.
+#
+# Usage (remplace __HOUR__ par la dernière heure ingérée et __ARTICLE__ par un titre du Top) :
+#   HOUR=$(redis-cli GET wiki:meta:latest_hour)
+#   redis-cli ZRANGE "wiki:zset:hourly:{en}:$HOUR" 0 0 REV      # -> un titre à utiliser comme __ARTICLE__
+#   sed -e "s/__HOUR__/$HOUR/g" -e "s/__ARTICLE__/Titre_Choisi/g" scripts/redis_demo_commands.redis | redis-cli
+# Avec Docker : ... | docker exec -i wiki-redis-nosql redis-cli
 # ==============================================================================
 
-# ------------------------------------------------------------------------------
-# 1. Insertion manuelle d'échantillons (Simulant l'ingestion temps réel)
-# ------------------------------------------------------------------------------
+# Métadonnées de l'ingestion
+GET wiki:meta:latest_hour
+LRANGE wiki:meta:ingested_hours 0 -1
+SMEMBERS wiki:meta:languages
 
-# Compteurs scalaires de vues par article (String) avec TTL de 48 heures (172800 s)
-SET wiki:views:{en}:2026-03-01T14:Artificial_intelligence 4520 EX 172800
-SET wiki:views:{en}:2026-03-01T14:ChatGPT 3890 EX 172800
-SET wiki:views:{en}:2026-03-01T14:James_Webb_Space_Telescope 12450 EX 172800
-SET wiki:views:{fr}:2026-03-01T14:Tour_Eiffel 1820 EX 172800
-SET wiki:views:{fr}:2026-03-01T14:Kylian_Mbappé 5410 EX 172800
+# R1 - Top-5 de la dernière heure (anglais)
+ZRANGE wiki:zset:hourly:{en}:__HOUR__ 0 4 REV WITHSCORES
 
-# Sorted Sets horaires par langue (ZSet) : score = vues, membre = titre
-ZADD wiki:zset:hourly:{en}:2026-03-01T14 12450 "James_Webb_Space_Telescope" 4520 "Artificial_intelligence" 3890 "ChatGPT"
-EXPIRE wiki:zset:hourly:{en}:2026-03-01T14 172800
+# R2 - Top-5 sur 24 h glissantes (agrégat ZUNIONSTORE calculé à l'ingestion)
+ZRANGE wiki:zset:rolling24h:{en}:__HOUR__ 0 4 REV WITHSCORES
 
-ZADD wiki:zset:hourly:{fr}:2026-03-01T14 5410 "Kylian_Mbappé" 1820 "Tour_Eiffel"
-EXPIRE wiki:zset:hourly:{fr}:2026-03-01T14 172800
+# R3 - Top-3 global toutes langues
+ZRANGE wiki:zset:hourly:global:__HOUR__ 0 2 REV WITHSCORES
 
-# Sorted Set global multi-langues
-ZADD wiki:zset:hourly:global:2026-03-01T14 12450 "en:James_Webb_Space_Telescope" 5410 "fr:Kylian_Mbappé" 4520 "en:Artificial_intelligence"
-EXPIRE wiki:zset:hourly:global:2026-03-01T14 172800
+# R4 - Vues exactes d'un article (O(1))
+GET wiki:views:{en}:__HOUR__:__ARTICLE__
 
-# Structure probabiliste HyperLogLog pour cardinalité d'articles distincts
-PFADD wiki:hll:unique:{en}:2026-03-01T14 "Artificial_intelligence" "ChatGPT" "James_Webb_Space_Telescope"
-EXPIRE wiki:hll:unique:{en}:2026-03-01T14 172800
+# R9 - Rang d'un article (0-based côté Redis)
+ZREVRANK wiki:zset:hourly:{en}:__HOUR__ __ARTICLE__
 
-# Volume total par langue
-SET wiki:stats:total_views:{en}:2026-03-01T14 20860 EX 604800
-SET wiki:stats:total_views:{fr}:2026-03-01T14 7230 EX 604800
+# R10 - Cardinalité estimée des articles distincts (HyperLogLog)
+PFCOUNT wiki:hll:unique:{en}:__HOUR__
 
-# ------------------------------------------------------------------------------
-# 2. Exécution des Requêtes Analytiques Pures dans Redis CLI
-# ------------------------------------------------------------------------------
+# R7 - Volume total de vues par langue sur l'heure
+GET wiki:stats:total_views:{en}:__HOUR__
+GET wiki:stats:total_views:{fr}:__HOUR__
 
-# REQUÊTE 1 : Top-5 de la dernière heure pour la langue anglaise
-# Retourne les articles avec leurs scores (vues) dans l'ordre décroissant
-ZRANGE wiki:zset:hourly:{en}:2026-03-01T14 0 4 REV WITHSCORES
+# R12 - Articles entre 5000 et 50000 vues
+ZRANGEBYSCORE wiki:zset:hourly:{en}:__HOUR__ 5000 50000 WITHSCORES LIMIT 0 20
 
-# REQUÊTE 2 : Top-3 global (toutes langues confondues)
-ZRANGE wiki:zset:hourly:global:2026-03-01T14 0 2 REV WITHSCORES
+# TTL restants (nettoyage automatique)
+TTL wiki:zset:hourly:{en}:__HOUR__
+TTL wiki:zset:rolling24h:{en}:__HOUR__
 
-# REQUÊTE 3 : Vues exactes d'un article à une heure précise (O(1))
-GET wiki:views:{en}:2026-03-01T14:Artificial_intelligence
-
-# REQUÊTE 4 : Rang exact d'un article dans le classement horaire (1-based)
-ZREVRANK wiki:zset:hourly:{en}:2026-03-01T14 "ChatGPT"
-
-# REQUÊTE 5 : Agrégation glissante 24h via ZUNIONSTORE (Union pondérée atomique)
-# Calcule la somme des vues sur les tranches horaires
-ZUNIONSTORE wiki:zset:rolling24h:{en}:2026-03-01T14 2 wiki:zset:hourly:{en}:2026-03-01T13 wiki:zset:hourly:{en}:2026-03-01T14
-ZRANGE wiki:zset:rolling24h:{en}:2026-03-01T14 0 4 REV WITHSCORES
-
-# REQUÊTE 6 : Cardinalité estimée d'articles uniques via HyperLogLog
-PFCOUNT wiki:hll:unique:{en}:2026-03-01T14
-
-# REQUÊTE 7 : Articles dans une plage de popularité [4000 à 15000 vues]
-ZRANGEBYSCORE wiki:zset:hourly:{en}:2026-03-01T14 4000 15000 WITHSCORES
-
-# REQUÊTE 8 : Vérification de la persistance et de la mémoire consommée
+# Mémoire et persistance
 INFO memory
 INFO persistence
+DBSIZE
