@@ -1,0 +1,1483 @@
+{
+  "meta": {
+    "date_utc": "2026-11-29 15:48:17",
+    "python": "3.14.7",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "cpu_count": 16,
+    "redis_version": "7.4.12",
+    "redis_mode": "standalone",
+    "redis_host_os": "Linux 6.6.87.2-microsoft-standard-WSL2 x86_64",
+    "heures_analysées": 168,
+    "première_heure": "2026-11-17T00",
+    "dernière_heure": "2026-11-23T23",
+    "langues": "en, fr, es, de",
+    "seuil_ratio": 3.0,
+    "seuil_z": 3.0,
+    "vues_min_pic": 100,
+    "historique_min_h": 6,
+    "heures_sans_verdict": 6,
+    "durée_analyse_s": 27.5
+  },
+  "par_langue": {
+    "en": {
+      "pics": 1260,
+      "baseline_quasi_nulle": 62,
+      "ratio_ge_3": 1260,
+      "ratio_ge_5": 1114,
+      "ratio_ge_10": 884
+    },
+    "fr": {
+      "pics": 2246,
+      "baseline_quasi_nulle": 556,
+      "ratio_ge_3": 2246,
+      "ratio_ge_5": 2095,
+      "ratio_ge_10": 1814
+    },
+    "es": {
+      "pics": 1847,
+      "baseline_quasi_nulle": 437,
+      "ratio_ge_3": 1847,
+      "ratio_ge_5": 1691,
+      "ratio_ge_10": 1451
+    },
+    "de": {
+      "pics": 2533,
+      "baseline_quasi_nulle": 555,
+      "ratio_ge_3": 2533,
+      "ratio_ge_5": 2368,
+      "ratio_ge_10": 2037
+    }
+  },
+  "severites": {
+    "1": 347,
+    "2": 970,
+    "3": 1454,
+    "4": 1551,
+    "5": 3564
+  },
+  "pics_par_heure": {
+    "2026-11-17T00": {
+      "en": 0,
+      "fr": 0,
+      "es": 0,
+      "de": 0
+    },
+    "2026-11-17T01": {
+      "en": 0,
+      "fr": 0,
+      "es": 0,
+      "de": 0
+    },
+    "2026-11-17T02": {
+      "en": 0,
+      "fr": 0,
+      "es": 0,
+      "de": 0
+    },
+    "2026-11-17T03": {
+      "en": 0,
+      "fr": 0,
+      "es": 0,
+      "de": 0
+    },
+    "2026-11-17T04": {
+      "en": 0,
+      "fr": 0,
+      "es": 0,
+      "de": 0
+    },
+    "2026-11-17T05": {
+      "en": 0,
+      "fr": 0,
+      "es": 0,
+      "de": 0
+    },
+    "2026-11-17T06": {
+      "en": 5,
+      "fr": 5,
+      "es": 0,
+      "de": 24
+    },
+    "2026-11-17T07": {
+      "en": 3,
+      "fr": 13,
+      "es": 3,
+      "de": 40
+    },
+    "2026-11-17T08": {
+      "en": 2,
+      "fr": 8,
+      "es": 10,
+      "de": 9
+    },
+    "2026-11-17T09": {
+      "en": 4,
+      "fr": 7,
+      "es": 3,
+      "de": 6
+    },
+    "2026-11-17T10": {
+      "en": 3,
+      "fr": 8,
+      "es": 3,
+      "de": 5
+    },
+    "2026-11-17T11": {
+      "en": 4,
+      "fr": 9,
+      "es": 8,
+      "de": 5
+    },
+    "2026-11-17T12": {
+      "en": 3,
+      "fr": 10,
+      "es": 6,
+      "de": 2
+    },
+    "2026-11-17T13": {
+      "en": 6,
+      "fr": 18,
+      "es": 6,
+      "de": 4
+    },
+    "2026-11-17T14": {
+      "en": 3,
+      "fr": 16,
+      "es": 6,
+      "de": 6
+    },
+    "2026-11-17T15": {
+      "en": 2,
+      "fr": 7,
+      "es": 8,
+      "de": 5
+    },
+    "2026-11-17T16": {
+      "en": 2,
+      "fr": 4,
+      "es": 12,
+      "de": 12
+    },
+    "2026-11-17T17": {
+      "en": 5,
+      "fr": 13,
+      "es": 5,
+      "de": 9
+    },
+    "2026-11-17T18": {
+      "en": 8,
+      "fr": 18,
+      "es": 7,
+      "de": 25
+    },
+    "2026-11-17T19": {
+      "en": 8,
+      "fr": 21,
+      "es": 10,
+      "de": 20
+    },
+    "2026-11-17T20": {
+      "en": 15,
+      "fr": 22,
+      "es": 16,
+      "de": 32
+    },
+    "2026-11-17T21": {
+      "en": 12,
+      "fr": 36,
+      "es": 19,
+      "de": 27
+    },
+    "2026-11-17T22": {
+      "en": 26,
+      "fr": 30,
+      "es": 26,
+      "de": 29
+    },
+    "2026-11-17T23": {
+      "en": 18,
+      "fr": 16,
+      "es": 25,
+      "de": 17
+    },
+    "2026-11-18T00": {
+      "en": 6,
+      "fr": 1,
+      "es": 33,
+      "de": 12
+    },
+    "2026-11-18T01": {
+      "en": 10,
+      "fr": 6,
+      "es": 26,
+      "de": 10
+    },
+    "2026-11-18T02": {
+      "en": 20,
+      "fr": 11,
+      "es": 14,
+      "de": 6
+    },
+    "2026-11-18T03": {
+      "en": 26,
+      "fr": 5,
+      "es": 19,
+      "de": 0
+    },
+    "2026-11-18T04": {
+      "en": 12,
+      "fr": 1,
+      "es": 16,
+      "de": 0
+    },
+    "2026-11-18T05": {
+      "en": 10,
+      "fr": 1,
+      "es": 13,
+      "de": 6
+    },
+    "2026-11-18T06": {
+      "en": 5,
+      "fr": 3,
+      "es": 1,
+      "de": 15
+    },
+    "2026-11-18T07": {
+      "en": 1,
+      "fr": 8,
+      "es": 4,
+      "de": 16
+    },
+    "2026-11-18T08": {
+      "en": 2,
+      "fr": 14,
+      "es": 4,
+      "de": 21
+    },
+    "2026-11-18T09": {
+      "en": 2,
+      "fr": 9,
+      "es": 8,
+      "de": 10
+    },
+    "2026-11-18T10": {
+      "en": 5,
+      "fr": 6,
+      "es": 8,
+      "de": 2
+    },
+    "2026-11-18T11": {
+      "en": 3,
+      "fr": 6,
+      "es": 5,
+      "de": 7
+    },
+    "2026-11-18T12": {
+      "en": 4,
+      "fr": 10,
+      "es": 1,
+      "de": 8
+    },
+    "2026-11-18T13": {
+      "en": 5,
+      "fr": 13,
+      "es": 4,
+      "de": 9
+    },
+    "2026-11-18T14": {
+      "en": 5,
+      "fr": 9,
+      "es": 8,
+      "de": 5
+    },
+    "2026-11-18T15": {
+      "en": 2,
+      "fr": 7,
+      "es": 12,
+      "de": 10
+    },
+    "2026-11-18T16": {
+      "en": 6,
+      "fr": 3,
+      "es": 12,
+      "de": 11
+    },
+    "2026-11-18T17": {
+      "en": 9,
+      "fr": 10,
+      "es": 4,
+      "de": 13
+    },
+    "2026-11-18T18": {
+      "en": 7,
+      "fr": 22,
+      "es": 7,
+      "de": 25
+    },
+    "2026-11-18T19": {
+      "en": 6,
+      "fr": 14,
+      "es": 12,
+      "de": 23
+    },
+    "2026-11-18T20": {
+      "en": 7,
+      "fr": 36,
+      "es": 10,
+      "de": 33
+    },
+    "2026-11-18T21": {
+      "en": 8,
+      "fr": 33,
+      "es": 13,
+      "de": 31
+    },
+    "2026-11-18T22": {
+      "en": 7,
+      "fr": 31,
+      "es": 23,
+      "de": 26
+    },
+    "2026-11-18T23": {
+      "en": 7,
+      "fr": 17,
+      "es": 22,
+      "de": 19
+    },
+    "2026-11-19T00": {
+      "en": 3,
+      "fr": 1,
+      "es": 14,
+      "de": 18
+    },
+    "2026-11-19T01": {
+      "en": 6,
+      "fr": 8,
+      "es": 6,
+      "de": 3
+    },
+    "2026-11-19T02": {
+      "en": 29,
+      "fr": 12,
+      "es": 14,
+      "de": 2
+    },
+    "2026-11-19T03": {
+      "en": 25,
+      "fr": 4,
+      "es": 8,
+      "de": 2
+    },
+    "2026-11-19T04": {
+      "en": 19,
+      "fr": 3,
+      "es": 4,
+      "de": 0
+    },
+    "2026-11-19T05": {
+      "en": 2,
+      "fr": 2,
+      "es": 7,
+      "de": 8
+    },
+    "2026-11-19T06": {
+      "en": 5,
+      "fr": 6,
+      "es": 2,
+      "de": 17
+    },
+    "2026-11-19T07": {
+      "en": 0,
+      "fr": 16,
+      "es": 3,
+      "de": 21
+    },
+    "2026-11-19T08": {
+      "en": 2,
+      "fr": 18,
+      "es": 4,
+      "de": 21
+    },
+    "2026-11-19T09": {
+      "en": 2,
+      "fr": 8,
+      "es": 10,
+      "de": 18
+    },
+    "2026-11-19T10": {
+      "en": 0,
+      "fr": 8,
+      "es": 9,
+      "de": 9
+    },
+    "2026-11-19T11": {
+      "en": 4,
+      "fr": 3,
+      "es": 2,
+      "de": 7
+    },
+    "2026-11-19T12": {
+      "en": 4,
+      "fr": 16,
+      "es": 3,
+      "de": 6
+    },
+    "2026-11-19T13": {
+      "en": 8,
+      "fr": 16,
+      "es": 6,
+      "de": 9
+    },
+    "2026-11-19T14": {
+      "en": 7,
+      "fr": 8,
+      "es": 8,
+      "de": 7
+    },
+    "2026-11-19T15": {
+      "en": 7,
+      "fr": 5,
+      "es": 11,
+      "de": 8
+    },
+    "2026-11-19T16": {
+      "en": 7,
+      "fr": 7,
+      "es": 8,
+      "de": 7
+    },
+    "2026-11-19T17": {
+      "en": 7,
+      "fr": 19,
+      "es": 9,
+      "de": 15
+    },
+    "2026-11-19T18": {
+      "en": 9,
+      "fr": 20,
+      "es": 12,
+      "de": 27
+    },
+    "2026-11-19T19": {
+      "en": 6,
+      "fr": 25,
+      "es": 13,
+      "de": 18
+    },
+    "2026-11-19T20": {
+      "en": 4,
+      "fr": 27,
+      "es": 19,
+      "de": 38
+    },
+    "2026-11-19T21": {
+      "en": 4,
+      "fr": 31,
+      "es": 20,
+      "de": 33
+    },
+    "2026-11-19T22": {
+      "en": 19,
+      "fr": 28,
+      "es": 15,
+      "de": 32
+    },
+    "2026-11-19T23": {
+      "en": 9,
+      "fr": 16,
+      "es": 19,
+      "de": 28
+    },
+    "2026-11-20T00": {
+      "en": 8,
+      "fr": 6,
+      "es": 12,
+      "de": 18
+    },
+    "2026-11-20T01": {
+      "en": 4,
+      "fr": 8,
+      "es": 11,
+      "de": 8
+    },
+    "2026-11-20T02": {
+      "en": 6,
+      "fr": 2,
+      "es": 10,
+      "de": 2
+    },
+    "2026-11-20T03": {
+      "en": 6,
+      "fr": 3,
+      "es": 12,
+      "de": 4
+    },
+    "2026-11-20T04": {
+      "en": 5,
+      "fr": 1,
+      "es": 6,
+      "de": 3
+    },
+    "2026-11-20T05": {
+      "en": 7,
+      "fr": 1,
+      "es": 2,
+      "de": 4
+    },
+    "2026-11-20T06": {
+      "en": 6,
+      "fr": 4,
+      "es": 1,
+      "de": 12
+    },
+    "2026-11-20T07": {
+      "en": 2,
+      "fr": 8,
+      "es": 1,
+      "de": 16
+    },
+    "2026-11-20T08": {
+      "en": 6,
+      "fr": 14,
+      "es": 2,
+      "de": 17
+    },
+    "2026-11-20T09": {
+      "en": 4,
+      "fr": 10,
+      "es": 3,
+      "de": 12
+    },
+    "2026-11-20T10": {
+      "en": 6,
+      "fr": 6,
+      "es": 2,
+      "de": 2
+    },
+    "2026-11-20T11": {
+      "en": 3,
+      "fr": 11,
+      "es": 5,
+      "de": 6
+    },
+    "2026-11-20T12": {
+      "en": 6,
+      "fr": 18,
+      "es": 8,
+      "de": 7
+    },
+    "2026-11-20T13": {
+      "en": 5,
+      "fr": 19,
+      "es": 11,
+      "de": 10
+    },
+    "2026-11-20T14": {
+      "en": 5,
+      "fr": 16,
+      "es": 10,
+      "de": 12
+    },
+    "2026-11-20T15": {
+      "en": 7,
+      "fr": 5,
+      "es": 12,
+      "de": 5
+    },
+    "2026-11-20T16": {
+      "en": 8,
+      "fr": 3,
+      "es": 9,
+      "de": 11
+    },
+    "2026-11-20T17": {
+      "en": 5,
+      "fr": 10,
+      "es": 12,
+      "de": 24
+    },
+    "2026-11-20T18": {
+      "en": 6,
+      "fr": 23,
+      "es": 6,
+      "de": 27
+    },
+    "2026-11-20T19": {
+      "en": 6,
+      "fr": 21,
+      "es": 13,
+      "de": 25
+    },
+    "2026-11-20T20": {
+      "en": 8,
+      "fr": 31,
+      "es": 15,
+      "de": 34
+    },
+    "2026-11-20T21": {
+      "en": 10,
+      "fr": 37,
+      "es": 12,
+      "de": 29
+    },
+    "2026-11-20T22": {
+      "en": 15,
+      "fr": 38,
+      "es": 26,
+      "de": 31
+    },
+    "2026-11-20T23": {
+      "en": 9,
+      "fr": 33,
+      "es": 22,
+      "de": 32
+    },
+    "2026-11-21T00": {
+      "en": 13,
+      "fr": 13,
+      "es": 7,
+      "de": 18
+    },
+    "2026-11-21T01": {
+      "en": 2,
+      "fr": 7,
+      "es": 19,
+      "de": 14
+    },
+    "2026-11-21T02": {
+      "en": 8,
+      "fr": 4,
+      "es": 16,
+      "de": 3
+    },
+    "2026-11-21T03": {
+      "en": 5,
+      "fr": 5,
+      "es": 9,
+      "de": 1
+    },
+    "2026-11-21T04": {
+      "en": 3,
+      "fr": 1,
+      "es": 10,
+      "de": 0
+    },
+    "2026-11-21T05": {
+      "en": 3,
+      "fr": 1,
+      "es": 8,
+      "de": 2
+    },
+    "2026-11-21T06": {
+      "en": 6,
+      "fr": 3,
+      "es": 15,
+      "de": 2
+    },
+    "2026-11-21T07": {
+      "en": 4,
+      "fr": 10,
+      "es": 6,
+      "de": 11
+    },
+    "2026-11-21T08": {
+      "en": 2,
+      "fr": 10,
+      "es": 3,
+      "de": 14
+    },
+    "2026-11-21T09": {
+      "en": 6,
+      "fr": 9,
+      "es": 3,
+      "de": 13
+    },
+    "2026-11-21T10": {
+      "en": 9,
+      "fr": 4,
+      "es": 7,
+      "de": 9
+    },
+    "2026-11-21T11": {
+      "en": 5,
+      "fr": 8,
+      "es": 3,
+      "de": 9
+    },
+    "2026-11-21T12": {
+      "en": 6,
+      "fr": 15,
+      "es": 4,
+      "de": 5
+    },
+    "2026-11-21T13": {
+      "en": 3,
+      "fr": 13,
+      "es": 7,
+      "de": 18
+    },
+    "2026-11-21T14": {
+      "en": 7,
+      "fr": 18,
+      "es": 13,
+      "de": 18
+    },
+    "2026-11-21T15": {
+      "en": 10,
+      "fr": 21,
+      "es": 15,
+      "de": 19
+    },
+    "2026-11-21T16": {
+      "en": 14,
+      "fr": 17,
+      "es": 18,
+      "de": 23
+    },
+    "2026-11-21T17": {
+      "en": 10,
+      "fr": 26,
+      "es": 13,
+      "de": 27
+    },
+    "2026-11-21T18": {
+      "en": 11,
+      "fr": 21,
+      "es": 20,
+      "de": 22
+    },
+    "2026-11-21T19": {
+      "en": 19,
+      "fr": 27,
+      "es": 24,
+      "de": 31
+    },
+    "2026-11-21T20": {
+      "en": 20,
+      "fr": 27,
+      "es": 19,
+      "de": 40
+    },
+    "2026-11-21T21": {
+      "en": 21,
+      "fr": 36,
+      "es": 27,
+      "de": 47
+    },
+    "2026-11-21T22": {
+      "en": 16,
+      "fr": 30,
+      "es": 26,
+      "de": 37
+    },
+    "2026-11-21T23": {
+      "en": 14,
+      "fr": 24,
+      "es": 37,
+      "de": 31
+    },
+    "2026-11-22T00": {
+      "en": 7,
+      "fr": 16,
+      "es": 33,
+      "de": 27
+    },
+    "2026-11-22T01": {
+      "en": 12,
+      "fr": 14,
+      "es": 29,
+      "de": 17
+    },
+    "2026-11-22T02": {
+      "en": 12,
+      "fr": 8,
+      "es": 14,
+      "de": 9
+    },
+    "2026-11-22T03": {
+      "en": 6,
+      "fr": 9,
+      "es": 9,
+      "de": 1
+    },
+    "2026-11-22T04": {
+      "en": 7,
+      "fr": 2,
+      "es": 8,
+      "de": 1
+    },
+    "2026-11-22T05": {
+      "en": 2,
+      "fr": 0,
+      "es": 6,
+      "de": 1
+    },
+    "2026-11-22T06": {
+      "en": 9,
+      "fr": 4,
+      "es": 17,
+      "de": 6
+    },
+    "2026-11-22T07": {
+      "en": 4,
+      "fr": 14,
+      "es": 7,
+      "de": 16
+    },
+    "2026-11-22T08": {
+      "en": 2,
+      "fr": 15,
+      "es": 9,
+      "de": 23
+    },
+    "2026-11-22T09": {
+      "en": 1,
+      "fr": 14,
+      "es": 10,
+      "de": 26
+    },
+    "2026-11-22T10": {
+      "en": 3,
+      "fr": 14,
+      "es": 9,
+      "de": 22
+    },
+    "2026-11-22T11": {
+      "en": 3,
+      "fr": 17,
+      "es": 5,
+      "de": 25
+    },
+    "2026-11-22T12": {
+      "en": 3,
+      "fr": 13,
+      "es": 6,
+      "de": 18
+    },
+    "2026-11-22T13": {
+      "en": 8,
+      "fr": 24,
+      "es": 8,
+      "de": 20
+    },
+    "2026-11-22T14": {
+      "en": 11,
+      "fr": 30,
+      "es": 12,
+      "de": 27
+    },
+    "2026-11-22T15": {
+      "en": 7,
+      "fr": 15,
+      "es": 21,
+      "de": 24
+    },
+    "2026-11-22T16": {
+      "en": 14,
+      "fr": 17,
+      "es": 17,
+      "de": 25
+    },
+    "2026-11-22T17": {
+      "en": 15,
+      "fr": 16,
+      "es": 18,
+      "de": 26
+    },
+    "2026-11-22T18": {
+      "en": 14,
+      "fr": 20,
+      "es": 20,
+      "de": 27
+    },
+    "2026-11-22T19": {
+      "en": 18,
+      "fr": 24,
+      "es": 23,
+      "de": 29
+    },
+    "2026-11-22T20": {
+      "en": 25,
+      "fr": 36,
+      "es": 16,
+      "de": 41
+    },
+    "2026-11-22T21": {
+      "en": 11,
+      "fr": 36,
+      "es": 13,
+      "de": 37
+    },
+    "2026-11-22T22": {
+      "en": 21,
+      "fr": 36,
+      "es": 30,
+      "de": 26
+    },
+    "2026-11-22T23": {
+      "en": 9,
+      "fr": 17,
+      "es": 16,
+      "de": 21
+    },
+    "2026-11-23T00": {
+      "en": 10,
+      "fr": 1,
+      "es": 16,
+      "de": 14
+    },
+    "2026-11-23T01": {
+      "en": 9,
+      "fr": 13,
+      "es": 10,
+      "de": 8
+    },
+    "2026-11-23T02": {
+      "en": 20,
+      "fr": 13,
+      "es": 19,
+      "de": 5
+    },
+    "2026-11-23T03": {
+      "en": 17,
+      "fr": 10,
+      "es": 15,
+      "de": 3
+    },
+    "2026-11-23T04": {
+      "en": 12,
+      "fr": 2,
+      "es": 15,
+      "de": 2
+    },
+    "2026-11-23T05": {
+      "en": 5,
+      "fr": 1,
+      "es": 10,
+      "de": 2
+    },
+    "2026-11-23T06": {
+      "en": 3,
+      "fr": 4,
+      "es": 6,
+      "de": 13
+    },
+    "2026-11-23T07": {
+      "en": 2,
+      "fr": 6,
+      "es": 2,
+      "de": 15
+    },
+    "2026-11-23T08": {
+      "en": 5,
+      "fr": 12,
+      "es": 1,
+      "de": 16
+    },
+    "2026-11-23T09": {
+      "en": 4,
+      "fr": 13,
+      "es": 2,
+      "de": 17
+    },
+    "2026-11-23T10": {
+      "en": 5,
+      "fr": 8,
+      "es": 3,
+      "de": 11
+    },
+    "2026-11-23T11": {
+      "en": 5,
+      "fr": 5,
+      "es": 4,
+      "de": 7
+    },
+    "2026-11-23T12": {
+      "en": 7,
+      "fr": 11,
+      "es": 3,
+      "de": 7
+    },
+    "2026-11-23T13": {
+      "en": 4,
+      "fr": 13,
+      "es": 11,
+      "de": 9
+    },
+    "2026-11-23T14": {
+      "en": 5,
+      "fr": 16,
+      "es": 7,
+      "de": 17
+    },
+    "2026-11-23T15": {
+      "en": 8,
+      "fr": 6,
+      "es": 7,
+      "de": 12
+    },
+    "2026-11-23T16": {
+      "en": 8,
+      "fr": 8,
+      "es": 9,
+      "de": 9
+    },
+    "2026-11-23T17": {
+      "en": 1,
+      "fr": 16,
+      "es": 8,
+      "de": 12
+    },
+    "2026-11-23T18": {
+      "en": 3,
+      "fr": 14,
+      "es": 10,
+      "de": 26
+    },
+    "2026-11-23T19": {
+      "en": 6,
+      "fr": 21,
+      "es": 15,
+      "de": 18
+    },
+    "2026-11-23T20": {
+      "en": 8,
+      "fr": 30,
+      "es": 15,
+      "de": 27
+    },
+    "2026-11-23T21": {
+      "en": 7,
+      "fr": 36,
+      "es": 22,
+      "de": 29
+    },
+    "2026-11-23T22": {
+      "en": 13,
+      "fr": 32,
+      "es": 29,
+      "de": 28
+    },
+    "2026-11-23T23": {
+      "en": 7,
+      "fr": 22,
+      "es": 22,
+      "de": 17
+    }
+  },
+  "articles_frequents": [
+    {
+      "lang": "en",
+      "article": "privacy_policy",
+      "heures": 12
+    },
+    {
+      "lang": "es",
+      "article": "María_Casado_Paredes",
+      "heures": 10
+    },
+    {
+      "lang": "de",
+      "article": "Olli_Dittrich",
+      "heures": 10
+    },
+    {
+      "lang": "fr",
+      "article": "Givry_(Bastogne)",
+      "heures": 9
+    },
+    {
+      "lang": "en",
+      "article": "XXX_(Kendrick_Lamar_song)",
+      "heures": 9
+    },
+    {
+      "lang": "es",
+      "article": "Carlos_Alcaraz",
+      "heures": 9
+    },
+    {
+      "lang": "fr",
+      "article": "Affaire_Michel_Zecler",
+      "heures": 9
+    },
+    {
+      "lang": "es",
+      "article": "Alerta_roja",
+      "heures": 9
+    },
+    {
+      "lang": "fr",
+      "article": "General_Sherman_(arbre)",
+      "heures": 8
+    },
+    {
+      "lang": "en",
+      "article": "XXX_(soundtrack)",
+      "heures": 8
+    },
+    {
+      "lang": "en",
+      "article": "2027_AFC_U-17_Asian_Cup_qualification",
+      "heures": 8
+    },
+    {
+      "lang": "es",
+      "article": "Oskar_Matute",
+      "heures": 8
+    },
+    {
+      "lang": "fr",
+      "article": "Affaire_des_Avions_renifleurs",
+      "heures": 8
+    },
+    {
+      "lang": "fr",
+      "article": "Hunger_Games_(série_de_films)",
+      "heures": 8
+    },
+    {
+      "lang": "en",
+      "article": "John_Madden",
+      "heures": 8
+    }
+  ],
+  "pic_max_par_jour": [
+    {
+      "article": "Nikita_Andrejewitsch_Wolodin",
+      "lang": "de",
+      "hour": "2026-11-17T18",
+      "current_views": 15849,
+      "baseline_mean": 7.9,
+      "baseline_std": 32.8,
+      "growth_ratio": 1584.9,
+      "z_score": 483.55,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Chisako_Kakehi",
+      "lang": "en",
+      "hour": "2026-11-17T13",
+      "current_views": 9551,
+      "baseline_mean": 6.4,
+      "baseline_std": 22.1,
+      "growth_ratio": 955.1,
+      "z_score": 431.39,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Estopa_(banda)",
+      "lang": "es",
+      "hour": "2026-11-17T22",
+      "current_views": 6961,
+      "baseline_mean": 5.3,
+      "baseline_std": 24.2,
+      "growth_ratio": 696.1,
+      "z_score": 287.68,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Régine",
+      "lang": "fr",
+      "hour": "2026-11-17T20",
+      "current_views": 5674,
+      "baseline_mean": 7.8,
+      "baseline_std": 34.0,
+      "growth_ratio": 567.4,
+      "z_score": 166.59,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Woolworth_Building",
+      "lang": "de",
+      "hour": "2026-11-18T18",
+      "current_views": 21984,
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "growth_ratio": 2198.4,
+      "z_score": 10987.0,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Jeff_Stelling",
+      "lang": "en",
+      "hour": "2026-11-18T21",
+      "current_views": 16084,
+      "baseline_mean": 32.0,
+      "baseline_std": 68.0,
+      "growth_ratio": 502.62,
+      "z_score": 235.9,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Mariano_Troilo",
+      "lang": "es",
+      "hour": "2026-11-18T01",
+      "current_views": 10638,
+      "baseline_mean": 6.4,
+      "baseline_std": 30.6,
+      "growth_ratio": 1063.8,
+      "z_score": 347.62,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Camille_Lellouche",
+      "lang": "fr",
+      "hour": "2026-11-18T20",
+      "current_views": 9093,
+      "baseline_mean": 3.3,
+      "baseline_std": 16.0,
+      "growth_ratio": 909.3,
+      "z_score": 568.18,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Anton_Piëch",
+      "lang": "de",
+      "hour": "2026-11-19T21",
+      "current_views": 8186,
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "growth_ratio": 818.6,
+      "z_score": 4088.0,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Ken_McElroy",
+      "lang": "en",
+      "hour": "2026-11-19T02",
+      "current_views": 7986,
+      "baseline_mean": 7.4,
+      "baseline_std": 35.6,
+      "growth_ratio": 798.6,
+      "z_score": 224.24,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "José_María_Carrascal",
+      "lang": "es",
+      "hour": "2026-11-19T19",
+      "current_views": 6906,
+      "baseline_mean": 4.2,
+      "baseline_std": 20.4,
+      "growth_ratio": 690.6,
+      "z_score": 338.33,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Cézallier",
+      "lang": "fr",
+      "hour": "2026-11-19T19",
+      "current_views": 3733,
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "growth_ratio": 373.3,
+      "z_score": 1861.5,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Andrea_Wulf",
+      "lang": "de",
+      "hour": "2026-11-20T22",
+      "current_views": 11728,
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "growth_ratio": 1172.8,
+      "z_score": 5859.0,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "V_Spehar",
+      "lang": "en",
+      "hour": "2026-11-20T04",
+      "current_views": 9205,
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "growth_ratio": 920.5,
+      "z_score": 4597.5,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Adrián_Lastra",
+      "lang": "es",
+      "hour": "2026-11-20T20",
+      "current_views": 5781,
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "growth_ratio": 578.1,
+      "z_score": 2885.5,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Jairo_(chanteur)",
+      "lang": "fr",
+      "hour": "2026-11-20T21",
+      "current_views": 20660,
+      "baseline_mean": 10.6,
+      "baseline_std": 31.1,
+      "growth_ratio": 1952.13,
+      "z_score": 663.16,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Heinz_Rudolf_Kunze",
+      "lang": "de",
+      "hour": "2026-11-21T21",
+      "current_views": 13293,
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "growth_ratio": 1329.3,
+      "z_score": 6641.5,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Abby_Cook_(television_presenter)",
+      "lang": "en",
+      "hour": "2026-11-21T19",
+      "current_views": 10834,
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "growth_ratio": 1083.4,
+      "z_score": 5412.0,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Jesús_de_Miguel_Alameda",
+      "lang": "es",
+      "hour": "2026-11-21T21",
+      "current_views": 15639,
+      "baseline_mean": 22.4,
+      "baseline_std": 33.6,
+      "growth_ratio": 697.65,
+      "z_score": 464.4,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Federico_Martín_Aramburú",
+      "lang": "fr",
+      "hour": "2026-11-21T21",
+      "current_views": 19271,
+      "baseline_mean": 13.8,
+      "baseline_std": 55.8,
+      "growth_ratio": 1397.29,
+      "z_score": 345.32,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Hutterer",
+      "lang": "de",
+      "hour": "2026-11-22T19",
+      "current_views": 4770,
+      "baseline_mean": 2.6,
+      "baseline_std": 12.4,
+      "growth_ratio": 477.0,
+      "z_score": 384.2,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Tom_Jackson_(American_football,_born_1951)",
+      "lang": "en",
+      "hour": "2026-11-22T16",
+      "current_views": 60847,
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "growth_ratio": 6084.7,
+      "z_score": 30418.5,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Elvira_Lindo",
+      "lang": "es",
+      "hour": "2026-11-22T22",
+      "current_views": 7977,
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "growth_ratio": 797.7,
+      "z_score": 3983.5,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Clémentine_Célarié",
+      "lang": "fr",
+      "hour": "2026-11-22T20",
+      "current_views": 26034,
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "growth_ratio": 2603.4,
+      "z_score": 13012.0,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Neume",
+      "lang": "de",
+      "hour": "2026-11-23T18",
+      "current_views": 6143,
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "growth_ratio": 614.3,
+      "z_score": 3066.5,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Daniela_Villarreal",
+      "lang": "en",
+      "hour": "2026-11-23T04",
+      "current_views": 10995,
+      "baseline_mean": 5.7,
+      "baseline_std": 27.4,
+      "growth_ratio": 1099.5,
+      "z_score": 401.26,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Arancha_del_Sol",
+      "lang": "es",
+      "hour": "2026-11-23T20",
+      "current_views": 3624,
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "growth_ratio": 362.4,
+      "z_score": 1807.0,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    },
+    {
+      "article": "Sébastien_Lecornu",
+      "lang": "fr",
+      "hour": "2026-11-23T20",
+      "current_views": 4966,
+      "baseline_mean": 8.4,
+      "baseline_std": 22.8,
+      "growth_ratio": 496.6,
+      "z_score": 217.63,
+      "severity": 5,
+      "status": "VIRAL_SPIKE"
+    }
+  ]
+}
