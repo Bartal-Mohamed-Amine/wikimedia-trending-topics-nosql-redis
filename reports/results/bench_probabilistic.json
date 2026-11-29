@@ -1,0 +1,68 @@
+{
+  "meta": {
+    "date_utc": "2026-11-29 16:13:25",
+    "python": "3.14.7",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "cpu_count": 16,
+    "dumps": "pageviews-20261117-000000.gz, pageviews-20261117-010000.gz, pageviews-20261117-020000.gz, pageviews-20261117-030000.gz, pageviews-20261117-040000.gz, pageviews-20261117-050000.gz, pageviews-20261117-060000.gz, pageviews-20261117-070000.gz, pageviews-20261117-080000.gz, pageviews-20261117-090000.gz, pageviews-20261117-100000.gz, pageviews-20261117-110000.gz, pageviews-20261117-120000.gz, pageviews-20261117-130000.gz, pageviews-20261117-140000.gz, pageviews-20261117-150000.gz, pageviews-20261117-160000.gz, pageviews-20261117-170000.gz, pageviews-20261117-180000.gz, pageviews-20261117-190000.gz, pageviews-20261117-200000.gz, pageviews-20261117-210000.gz, pageviews-20261117-220000.gz, pageviews-20261117-230000.gz, pageviews-20261118-000000.gz, pageviews-20261118-010000.gz, pageviews-20261118-020000.gz, pageviews-20261118-030000.gz, pageviews-20261118-040000.gz, pageviews-20261118-050000.gz, pageviews-20261118-060000.gz, pageviews-20261118-070000.gz, pageviews-20261118-080000.gz, pageviews-20261118-090000.gz, pageviews-20261118-100000.gz, pageviews-20261118-110000.gz, pageviews-20261118-120000.gz, pageviews-20261118-130000.gz, pageviews-20261118-140000.gz, pageviews-20261118-150000.gz, pageviews-20261118-160000.gz, pageviews-20261118-170000.gz, pageviews-20261118-180000.gz, pageviews-20261118-190000.gz, pageviews-20261118-200000.gz, pageviews-20261118-210000.gz, pageviews-20261118-220000.gz, pageviews-20261118-230000.gz, pageviews-20261119-000000.gz, pageviews-20261119-010000.gz, pageviews-20261119-020000.gz, pageviews-20261119-030000.gz, pageviews-20261119-040000.gz, pageviews-20261119-050000.gz, pageviews-20261119-060000.gz, pageviews-20261119-070000.gz, pageviews-20261119-080000.gz, pageviews-20261119-090000.gz, pageviews-20261119-100000.gz, pageviews-20261119-110000.gz, pageviews-20261119-120000.gz, pageviews-20261119-130000.gz, pageviews-20261119-140000.gz, pageviews-20261119-150000.gz, pageviews-20261119-160000.gz, pageviews-20261119-170000.gz, pageviews-20261119-180000.gz, pageviews-20261119-190000.gz, pageviews-20261119-200000.gz, pageviews-20261119-210000.gz, pageviews-20261119-220000.gz, pageviews-20261119-230000.gz, pageviews-20261120-000000.gz, pageviews-20261120-010000.gz, pageviews-20261120-020000.gz, pageviews-20261120-030000.gz, pageviews-20261120-040000.gz, pageviews-20261120-050000.gz, pageviews-20261120-060000.gz, pageviews-20261120-070000.gz, pageviews-20261120-080000.gz, pageviews-20261120-090000.gz, pageviews-20261120-100000.gz, pageviews-20261120-110000.gz, pageviews-20261120-120000.gz, pageviews-20261120-130000.gz, pageviews-20261120-140000.gz, pageviews-20261120-150000.gz, pageviews-20261120-160000.gz, pageviews-20261120-170000.gz, pageviews-20261120-180000.gz, pageviews-20261120-190000.gz, pageviews-20261120-200000.gz, pageviews-20261120-210000.gz, pageviews-20261120-220000.gz, pageviews-20261120-230000.gz, pageviews-20261121-000000.gz, pageviews-20261121-010000.gz, pageviews-20261121-020000.gz, pageviews-20261121-030000.gz, pageviews-20261121-040000.gz, pageviews-20261121-050000.gz, pageviews-20261121-060000.gz, pageviews-20261121-070000.gz, pageviews-20261121-080000.gz, pageviews-20261121-090000.gz, pageviews-20261121-100000.gz, pageviews-20261121-110000.gz, pageviews-20261121-120000.gz, pageviews-20261121-130000.gz, pageviews-20261121-140000.gz, pageviews-20261121-150000.gz, pageviews-20261121-160000.gz, pageviews-20261121-170000.gz, pageviews-20261121-180000.gz, pageviews-20261121-190000.gz, pageviews-20261121-200000.gz, pageviews-20261121-210000.gz, pageviews-20261121-220000.gz, pageviews-20261121-230000.gz, pageviews-20261122-000000.gz, pageviews-20261122-010000.gz, pageviews-20261122-020000.gz, pageviews-20261122-030000.gz, pageviews-20261122-040000.gz, pageviews-20261122-050000.gz, pageviews-20261122-060000.gz, pageviews-20261122-070000.gz, pageviews-20261122-080000.gz, pageviews-20261122-090000.gz, pageviews-20261122-100000.gz, pageviews-20261122-110000.gz, pageviews-20261122-120000.gz, pageviews-20261122-130000.gz, pageviews-20261122-140000.gz, pageviews-20261122-150000.gz, pageviews-20261122-160000.gz, pageviews-20261122-170000.gz, pageviews-20261122-180000.gz, pageviews-20261122-190000.gz, pageviews-20261122-200000.gz, pageviews-20261122-210000.gz, pageviews-20261122-220000.gz, pageviews-20261122-230000.gz, pageviews-20261123-000000.gz, pageviews-20261123-010000.gz, pageviews-20261123-020000.gz, pageviews-20261123-030000.gz, pageviews-20261123-040000.gz, pageviews-20261123-050000.gz, pageviews-20261123-060000.gz, pageviews-20261123-070000.gz, pageviews-20261123-080000.gz, pageviews-20261123-090000.gz, pageviews-20261123-100000.gz, pageviews-20261123-110000.gz, pageviews-20261123-120000.gz, pageviews-20261123-130000.gz, pageviews-20261123-140000.gz, pageviews-20261123-150000.gz, pageviews-20261123-160000.gz, pageviews-20261123-170000.gz, pageviews-20261123-180000.gz, pageviews-20261123-190000.gz, pageviews-20261123-200000.gz, pageviews-20261123-210000.gz, pageviews-20261123-220000.gz, pageviews-20261123-230000.gz",
+    "langue": "en",
+    "min_views": 50,
+    "mises_à_jour_entraînement": 2889096,
+    "articles_distincts": 83970
+  },
+  "results": {
+    "cardinality": {
+      "exact": 83970,
+      "hll_estimate": 83527,
+      "error_pct": 0.5275693700130999,
+      "exact_mem_bytes": 9135052,
+      "hll_mem_bytes": 16441,
+      "exact_time_s": 0.6006342000036966,
+      "hll_time_s": 3.127417499999865
+    },
+    "frequency": {
+      "total_views": 414489879,
+      "epsilon": 0.0001,
+      "width": 27183,
+      "depth": 5,
+      "max_theoretical_overestimate": 41448.9879,
+      "mean_abs_error_views": 940.4576872692628,
+      "max_abs_error_views": 29694,
+      "mean_rel_error_pct_all_articles": 496.5960459743477,
+      "mean_rel_error_pct_top_k": 0.15121330739270608,
+      "never_underestimates": true,
+      "exact_mem_bytes": 8303836,
+      "cms_mem_bytes_python": 4420868,
+      "cms_mem_bytes_theoretical_32bit": 543660,
+      "exact_time_s": 1.0945594999939203,
+      "cms_time_s": 24.594827900000382
+    },
+    "top_k": {
+      "k": 20,
+      "capacity": 1000,
+      "overlap": 16,
+      "precision_pct": 80.0,
+      "exact_mem_bytes": 8303836,
+      "ss_mem_bytes_python": 237501,
+      "ss_mem_bytes_theoretical": 80000,
+      "ss_time_s": 4.014675700003863
+    },
+    "bloom": {
+      "elements": 83970,
+      "target_fpr_pct": 1.0,
+      "absent_queries": 186,
+      "false_positives": 2,
+      "empirical_fpr_pct": 1.0752688172043012,
+      "false_negatives": 0,
+      "exact_mem_bytes": 9135052,
+      "bloom_mem_bytes": 100608
+    },
+    "redis_native": {
+      "exact_set_bytes": 5603544,
+      "hll_bytes": 14392,
+      "hll_estimate": 83776,
+      "exact": 83970,
+      "hll_error_pct": 0.23103489341431463
+    }
+  }
+}
