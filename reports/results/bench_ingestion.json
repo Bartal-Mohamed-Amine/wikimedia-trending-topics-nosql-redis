@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "date_utc": "2026-12-01 10:26:00",
+    "python": "3.14.7",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "cpu_count": 16,
+    "redis_version": "7.4.12",
+    "redis_mode": "standalone",
+    "redis_host_os": "Linux 6.6.87.2-microsoft-standard-WSL2 x86_64",
+    "dumps": "pageviews-20261117-000000.gz, pageviews-20261117-010000.gz, pageviews-20261117-020000.gz",
+    "min_views": 50,
+    "redis_db": 15
+  },
+  "results": {
+    "Sans pipelining (unitaire)": {
+      "files": 3,
+      "pages_stored": 66611,
+      "commands": 73104,
+      "redis_time_s": 303.729565799993,
+      "pages_per_s": 219.31022692688265,
+      "commands_per_s": 240.68779674922806,
+      "per_file_p50_s": 99.39167859998997,
+      "per_file_p95_s": 107.3942831200009,
+      "redis_memory_delta_mb": 22.409934997558594,
+      "dbsize": 66653
+    },
+    "Avec pipelining (lots de 1000)": {
+      "files": 3,
+      "pages_stored": 66611,
+      "commands": 73104,
+      "redis_time_s": 7.150460100005148,
+      "pages_per_s": 9315.62431904935,
+      "commands_per_s": 10223.677774238244,
+      "per_file_p50_s": 2.3885082000051625,
+      "per_file_p95_s": 2.4630518699923414,
+      "redis_memory_delta_mb": 22.925498962402344,
+      "dbsize": 66653
+    }
+  },
+  "speedup": 42.47692617706857
+}
