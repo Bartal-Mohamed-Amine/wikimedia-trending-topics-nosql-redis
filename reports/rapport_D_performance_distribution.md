@@ -21,13 +21,15 @@
 | Mémoire | `INFO memory → used_memory` (différence avant/après) et `MEMORY USAGE` par clé |
 | Reproductibilité | chaque fichier de résultats contient la date, les versions de Python et de Redis, le système, les dumps utilisés et les paramètres |
 
+![Configuration du Redis utilisé pour toutes les mesures](figures/captures/06_config_redis.png)
+
 Limites à citer : client Python sous Windows et Redis dans Docker sous WSL sur la même machine ; une seule exécution par
 benchmark (la variance n'est pas estimée) ; p95/p99 peu significatifs avec peu de fichiers.
 
 | Benchmark | Commande | Résultats | Rapport |
 |---|---|---|---|
 | Ingestion sans/avec pipelining | `python -m src.benchmark.bench_ingestion --hours 3 --min-views 50` | `bench_ingestion.md` | A |
-| Variantes de conception | `python -m src.benchmark.bench_variants --min-views 50` | `bench_variants.md` | B |
+| Variantes de conception | `python -m src.benchmark.bench_variants --min-views 50` | `bench_variants.md` | B, D |
 | Requêtes (12 + pics) | `python -m src.benchmark.bench_queries --lang en --iterations 200` | `bench_queries.md` | B |
 | Structures probabilistes | `python -m src.probabilistic.benchmark_probabilistic --hours 168 --lang en --min-views 50` | `bench_probabilistic.md` | C |
 
@@ -40,8 +42,10 @@ identiques (66 611 pages, 66 653 clés ; un test automatique compare aussi toute
 
 | Mode | Temps Redis | Pages/s | Commandes/s | Mémoire ajoutée |
 |---|---:|---:|---:|---:|
-| Sans pipelining (un aller-retour par commande) | 303,7 s | 219 | 241 | 22,4 Mo |
-| Avec pipelining (lots de 1 000) | 7,2 s | 9 316 | 10 224 | 22,9 Mo |
+| Sans pipelining | 303,7 s | 219 | 241 | 22,4 Mo |
+| Avec pipelining | 7,2 s | 9 316 | 10 224 | 22,9 Mo |
+
+![Benchmark d'ingestion sans et avec pipelining](figures/captures/05_bench_ingestion.png)
 
 **Gain : ×42,5.** Sans pipelining, chaque commande attend la réponse avant d'envoyer la suivante, soit environ 4,2 ms par
 aller-retour (Python sous Windows → WSL → Docker). Le pipelining ne paie ce délai qu'une fois par lot de 1 000. Le gain
@@ -61,19 +65,29 @@ seulement 3,1 s d'écriture Redis : une fois le pipelining en place, **le goulot
 | Top-K | ZSET (identique) | ZSET (identique) |
 
 Mesures sur un dump réel complet (`pageviews-20261117-000000.gz`, 22 586 enregistrements au-dessus de 50 vues),
-rapport B (figure 12) :
+dans la base de test n° 15, 2 000 lectures tirées au hasard (graine fixe) :
+
+![Benchmark des deux variantes](figures/captures/07_bench_variantes.png)
 
 | Critère | V1 | V2 |
 |---|---:|---:|
-| Débit d'écriture (ops/s) | 148 948 | 147 413 |
-| Lecture p50 / p95 / p99 (ms) | 0,255 / 0,454 / 0,824 | 0,305 / 0,832 / 1,363 |
+| Débit d'écriture (ops/s) | 150 533 | 184 763 |
+| Lecture p50 / p95 / p99 (ms) | 0,255 / 0,363 / 0,484 | 0,264 / 0,378 / 0,505 |
 | Nombre de clés | 22 590 | 8 |
-| Mémoire Redis | 3,8 Mo | 3,4 Mo |
+| Mémoire Redis | 4,2 Mo | 4,0 Mo |
 
-**Lecture.** V2 divise le nombre de clés par environ 2 800 et économise 10 % de mémoire (le ZSET, commun aux deux,
-domine l'empreinte), sans gagner en écriture. V1 lit un peu plus vite, surtout sur la queue (p95, p99). Les écarts de
-latence restent faibles et mesurés sur une seule exécution : l'argument décisif est le modèle. V1 donne un TTL et une
-adresse par article ; V2 serait le bon choix si le nombre de clés devenait le problème (par exemple avec un seuil bas).
+**Deux exécutions, deux conclusions sur la vitesse.** Le rapport B avait mesuré, sur le même dump, une écriture identique
+(148 948 contre 147 413 ops/s) et une lecture V2 nettement plus lente au p95 (0,832 contre 0,454 ms). Ici, V2 écrit
+23 % plus vite et les lectures sont équivalentes. Avec une seule exécution par variante, **les écarts de vitesse sont
+dans le bruit de mesure** (latence Windows → WSL → Docker, charge de la machine). Seuls deux résultats sont stables
+d'une exécution à l'autre : **V2 divise le nombre de clés par environ 2 800** et consomme un peu moins de mémoire.
+
+**Décision.** La vitesse ne départage pas les variantes ; le choix se fait sur le modèle. V1 est retenue parce qu'elle
+donne **une clé, donc un TTL et une adresse, par article** : lecture directe par `GET`, expiration native sans gestion
+par champ, et chaque compteur peut être inspecté ou supprimé seul. V2 deviendrait préférable si le nombre de clés
+devenait le facteur limitant (par exemple avec un seuil bas, des centaines de milliers d'articles par heure) ;
+`HEXPIRE`, disponible depuis Redis 7.4, lèverait alors l'inconvénient du TTL par hash. Pour départager la vitesse, il
+faudrait répéter le benchmark (au moins 5 exécutions) et comparer les moyennes.
 
 ---
 
@@ -86,7 +100,7 @@ adresse par article ; V2 serait le bon choix si le nombre de clés devenait le p
 | `redis-commander` | `rediscommander/redis-commander` | Visualisation des clés (port 8081) |
 | `api` | construit depuis `docker/Dockerfile` | API REST (port 8000), `REDIS_HOST=redis` |
 
-**Pourquoi 3 Go et `noeviction`.** La configuration d'origine (2 Go, `volatile-ttl`) laissait Redis **effacer des clés
+**Pourquoi 3 Go et noeviction.** La configuration d'origine (2 Go, `volatile-ttl`) laissait Redis **effacer des clés
 sans prévenir** dès la 13e heure d'ingestion avec le seuil de 5 vues : le Top-24 h et les moyennes des pics lisaient alors
 des heures disparues comme des zéros. Avec le seuil de 50 vues, les 7 jours occupent **1,86 Go** (pic 2,08 Go,
 3 296 621 clés, 0 éviction). `noeviction` fait **refuser** l'écriture quand la mémoire est pleine : une erreur visible
@@ -109,7 +123,9 @@ captures (`reports/figures/captures/`) sont versionnés.
 ### Reproduction
 README : Redis → dépendances → `--download` → `--ingest` (seuil par défaut : 50) → requêtes et benchmarks.
 `python -m pytest tests/ -v` : 27 tests (fixtures au format des dumps + `fakeredis`, plus des tests sur dumps réels s'ils
-sont présents).
+sont présents), tous réussis avec la configuration finale :
+
+![Tests unitaires](figures/captures/09_tests.png)
 
 ---
 
@@ -118,7 +134,7 @@ sont présents).
 ### 5.1 Sharding
 Redis Cluster répartit les clés sur **16 384 slots** : `slot = CRC16(clé ou hash tag) mod 16384`. Nos clés contiennent
 `{lang}` : toutes les clés d'une langue ont le même slot, ce qui permet `ZUNIONSTORE` et les pipelines multi-clés sur une
-langue sans erreur `CROSSSLOT`. Slots **vérifiés avec `CLUSTER KEYSLOT`** :
+langue sans erreur `CROSSSLOT`. Slots **vérifiés avec CLUSTER KEYSLOT** :
 
 | Langue | Slot de `{lang}` |
 |---|---|
@@ -127,6 +143,11 @@ langue sans erreur `CROSSSLOT`. Slots **vérifiés avec `CLUSTER KEYSLOT`** :
 | `es` | 14 891 |
 | `de` | 15 341 |
 | ZSET global (`wiki:zset:hourly:global:<HEURE>`, sans hash tag) | dépend de l'heure (ex. 3 234 pour `2026-11-17T14`) |
+
+![CLUSTER KEYSLOT sur un nœud Redis 7.4.12 en mode cluster](figures/captures/08_cluster_keyslot.png)
+
+Les deux dernières lignes de la figure montrent qu'une clé de classement et une clé de compteur anglaises tombent sur le
+**même slot que {en}** (14 775) : seul le texte entre accolades compte.
 
 **Conséquence importante.** Avec 3 maîtres à plages égales (0–5460, 5461–10922, 10923–16383), les quatre langues tombent
 dans la **dernière plage** : elles sont sur le même maître, et les deux autres ne portent que les clés globales et méta.
