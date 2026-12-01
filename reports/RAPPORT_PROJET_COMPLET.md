@@ -49,7 +49,8 @@ dumps Wikimedia .gz → downloader → cleaner → ingester → Redis → querie
 
 ## 6. Étape D — Performance et distribution (résumé)
 - Benchmarks sur un vrai Redis, base dédiée n° 15, résultats horodatés avec la version de Redis et la machine.
-- Docker : Redis 7 + Redis Commander + API ; persistance RDB + AOF ; éviction `volatile-ttl`.
+- Docker : Redis 7.4.12 + Redis Commander + API ; `maxmemory 3gb`, `noeviction`, persistance désactivée (données
+  reconstruites depuis les dumps).
 - Cluster : les slots de `{en}`, `{fr}`, `{es}`, `{de}` (14 775, 16 217, 14 891, 15 341, vérifiés avec `CLUSTER KEYSLOT`)
   tombent tous dans la dernière plage d'un cluster à 3 maîtres : le hash tag par langue ne répartit pas la charge.
 - Réplication asynchrone : Redis Cluster ne garantit pas de cohérence forte ; acceptable ici car les données se

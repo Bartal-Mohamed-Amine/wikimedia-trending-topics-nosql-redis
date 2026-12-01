@@ -2,24 +2,25 @@ services:
   # Redis officiel. Le projet n'utilise aucun module Redis Stack (Bloom/TimeSeries) :
   # les structures probabilistes comparées sont implémentées en Python, seul le HyperLogLog est natif.
   redis:
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine
     container_name: wiki-redis-nosql
     restart: unless-stopped
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
-    # Persistance RDB + AOF. Éviction : volatile-ttl (seules les clés avec TTL peuvent être évincées,
-    # les plus proches de leur expiration d'abord) ; les clés wiki:meta:* n'ont pas de TTL et sont protégées.
-    # Ajustez --maxmemory à la RAM disponible : un dump horaire réel contient des millions de lignes.
+    # Configuration utilisée pour toutes les mesures du projet (7 jours, seuil 50 vues : 1,86 Go).
+    # noeviction : quand la mémoire est pleine, Redis REFUSE les écritures au lieu d'effacer des clés en silence
+    # (avec volatile-ttl et 2 Go, des heures entières disparaissaient dès la 13e heure et faussaient Top-24h et pics).
+    # Persistance désactivée : les données se reconstruisent depuis les dumps (cache data/raw) et l'ingestion est
+    # plus rapide sans instantanés RDB ni AOF. Un redémarrage du conteneur vide donc Redis : relancer --ingest.
     command: >
       redis-server
       --protected-mode no
-      --save 60 1
-      --appendonly yes
-      --appendfsync everysec
-      --maxmemory 2gb
-      --maxmemory-policy volatile-ttl
+      --save ""
+      --appendonly no
+      --maxmemory 3gb
+      --maxmemory-policy noeviction
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s

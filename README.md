@@ -87,7 +87,7 @@ python -m src.cli --download --start 2026-11-17T00 --hours 26
 python -m src.cli --ingest
 ```
 Écrit aussi `reports/results/ingestion_summary.md` (lignes lues, rejetées par catégorie, débit : **mesures réelles**
-pour le rapport A). Seuil de stockage par page : `--min-views` (défaut : 5 vues dans l'heure, voir *Choix de conception*).
+pour le rapport A). Seuil de stockage par page : `--min-views` (défaut : 50 vues dans l'heure, voir *Choix de conception*).
 
 ### 5. Interroger
 
@@ -150,7 +150,7 @@ python -m pytest tests/ -v
 |---|---|---|
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_DB` / `REDIS_PASSWORD` | `localhost` / `6379` / `0` / — | Connexion Redis |
 | `REDIS_BENCH_DB` | `15` | Base dédiée aux benchmarks (effacée à chaque benchmark) |
-| `MIN_VIEWS_PER_HOUR` | `5` | Vues minimales dans l'heure pour stocker une page |
+| `MIN_VIEWS_PER_HOUR` | `50` | Vues minimales dans l'heure pour stocker une page |
 | `WIKIMEDIA_DUMPS_URL` | `https://dumps.wikimedia.org/other/pageviews` | Racine des dumps |
 | `WIKIMEDIA_USER_AGENT` | identifie le projet | User-Agent des téléchargements |
 | `WIKIMEDIA_TIMEOUT` | `60` | Délai réseau (s) |
@@ -168,7 +168,10 @@ Seuils de détection de pics, TTL et langues : `src/config.py`.
   p. ex. Wikibooks `en.b`, sont rejetés) ; desktop et mobile sont additionnés.
 - **Détecteur de pics** : la baseline n'utilise que les heures réellement ingérées (une heure absente n'est pas comptée
   comme 0) et exige 6 h d'historique ; sinon il ne rend aucun verdict. Les pics affichés sont ceux des données.
-- **Éviction Redis** (`docker-compose.yml`) : `volatile-ttl` avec `--maxmemory 2gb` ; ajustez à votre RAM.
+- **Mémoire Redis** (`docker-compose.yml`) : Redis 7.4.12, `--maxmemory 3gb`, `--maxmemory-policy noeviction`, persistance
+  désactivée. 7 jours avec le seuil de 50 vues occupent 1,86 Go. `noeviction` refuse les écritures quand la mémoire est
+  pleine au lieu d'effacer des clés en silence (`volatile-ttl` en 2 Go perdait des heures entières). Un redémarrage du
+  conteneur vide Redis : relancer `--ingest`.
 
 ---
 
