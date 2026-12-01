@@ -1,0 +1,35 @@
+{
+  "meta": {
+    "date_utc": "2026-12-01 11:13:27",
+    "python": "3.14.7",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "cpu_count": 16,
+    "redis_version": "7.4.12",
+    "redis_mode": "standalone",
+    "redis_host_os": "Linux 6.6.87.2-microsoft-standard-WSL2 x86_64",
+    "dump": "pageviews-20261117-000000.gz",
+    "enregistrements": 22586,
+    "min_views": 50,
+    "lectures_mesurées": 2000,
+    "seed_tirage_des_clés_lues": 20261124,
+    "redis_db": 15
+  },
+  "results": {
+    "V1 - STRING par article + ZSET": {
+      "write_ops_per_s": 150532.99048990745,
+      "read_p50_ms": 0.2552500009187497,
+      "read_p95_ms": 0.3627199970651418,
+      "read_p99_ms": 0.483846002316568,
+      "keys": 22590,
+      "memory_mb": 4.2116851806640625
+    },
+    "V2 - HASH par heure + ZSET": {
+      "write_ops_per_s": 184763.36243174973,
+      "read_p50_ms": 0.2642499966896139,
+      "read_p95_ms": 0.3780200102482921,
+      "read_p99_ms": 0.5046130005212035,
+      "keys": 8,
+      "memory_mb": 3.9645767211914062
+    }
+  }
+}
