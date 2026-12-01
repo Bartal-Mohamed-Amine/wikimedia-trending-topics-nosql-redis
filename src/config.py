@@ -46,7 +46,8 @@ TOTAL_HOURS = DEFAULT_DAYS * HOURS_PER_DAY
 # Un dump horaire réel contient plusieurs millions de lignes (une par page vue).
 # On ne stocke dans Redis que les pages ayant au moins ce nombre de vues dans l'heure.
 # Les totaux par langue et la cardinalité HyperLogLog restent calculés sur TOUTES les pages nettoyées.
-MIN_VIEWS_PER_HOUR = int(os.getenv("MIN_VIEWS_PER_HOUR", "5"))
+# 50 : plus petit seuil qui fait tenir 7 jours (168 h, 4 langues) dans 3 Go (1,86 Go mesurés) ; avec 5, ~145 Mo/heure.
+MIN_VIEWS_PER_HOUR = int(os.getenv("MIN_VIEWS_PER_HOUR", "50"))
 
 # Paramètres de cycle de vie des données (TTL)
 HOURLY_RAW_TTL_SECONDS = 48 * 3600  # 48 heures de rétention pour les vues brutes horaires

@@ -1,9 +1,10 @@
 # Rapport D — Performance, distribution et intégration
 ## Trending-Topics Engine — Wikimedia Pageviews + Redis
 
-> Données : dumps horaires officiels Wikimedia (rapport A). Les mesures sont produites par les benchmarks sur un
-> **vrai serveur Redis** et écrites dans `reports/results/`. Ce rapport décrit la méthode et l'analyse ; il ne
-> contient aucun chiffre de performance recopié ou estimé.
+**Responsable : DINA EL KETTANI** · Mise à jour de la configuration et des chiffres mesurés : **OULA EL-LAABI**
+
+> Données : dumps horaires officiels Wikimedia du 17 au 23/11/2026, 4 langues, seuil de 50 vues (rapport A). Les mesures
+> sont produites par les benchmarks sur un **vrai serveur Redis 7.4.12** et écrites dans `reports/results/`.
 
 ---
 
@@ -12,47 +13,67 @@
 | Élément | Choix |
 |---|---|
 | Données | dumps réels déjà téléchargés (`data/raw/`), nettoyés comme à l'ingestion |
-| Serveur | Redis réel (Docker ou local) ; **pas d'émulateur** : `fakeredis` n'est utilisé que par les tests unitaires |
-| Isolation | base n° 15 (`REDIS_BENCH_DB`) pour tout benchmark qui fait `FLUSHDB` |
+| Serveur | Redis 7.4.12 réel (Docker sous WSL2) ; **pas d'émulateur** : `fakeredis` ne sert qu'aux tests unitaires |
+| Configuration | `maxmemory 3gb`, `maxmemory-policy noeviction`, persistance désactivée (section 4) |
+| Isolation | base n° 15 (`REDIS_BENCH_DB`) pour tout benchmark qui fait `FLUSHDB` : les 7 jours chargés en base 0 ne sont jamais effacés |
 | Latence | `time.perf_counter()` autour de chaque opération ; p50, p95, p99 |
 | Débit | opérations (ou pages) / temps mesuré |
 | Mémoire | `INFO memory → used_memory` (différence avant/après) et `MEMORY USAGE` par clé |
-| Reproductibilité | chaque fichier de résultats contient la date, la version de Python et de Redis, le système, les dumps utilisés et les paramètres |
+| Reproductibilité | chaque fichier de résultats contient la date, les versions de Python et de Redis, le système, les dumps utilisés et les paramètres |
 
-Limites à citer : machine et Redis sur le même hôte (latence réseau quasi nulle), une seule exécution par défaut
-(répéter pour estimer la variance), p95/p99 peu significatifs avec peu de fichiers.
+Limites à citer : client Python sous Windows et Redis dans Docker sous WSL sur la même machine ; une seule exécution par
+benchmark (la variance n'est pas estimée) ; p95/p99 peu significatifs avec peu de fichiers.
 
-| Benchmark | Commande | Résultats |
-|---|---|---|
-| Ingestion sans/avec pipelining | `python -m src.benchmark.bench_ingestion --hours 3` | `reports/results/bench_ingestion.md` |
-| Variantes de conception | `python -m src.benchmark.bench_variants` | `reports/results/bench_variants.md` |
-| Requêtes (12 + pics) | `python -m src.benchmark.bench_queries` | `reports/results/bench_queries.md` |
-| Structures probabilistes | `python -m src.probabilistic.benchmark_probabilistic` | `reports/results/bench_probabilistic.md` |
+| Benchmark | Commande | Résultats | Rapport |
+|---|---|---|---|
+| Ingestion sans/avec pipelining | `python -m src.benchmark.bench_ingestion --hours 3 --min-views 50` | `bench_ingestion.md` | A |
+| Variantes de conception | `python -m src.benchmark.bench_variants --min-views 50` | `bench_variants.md` | B |
+| Requêtes (12 + pics) | `python -m src.benchmark.bench_queries --lang en --iterations 200` | `bench_queries.md` | B |
+| Structures probabilistes | `python -m src.probabilistic.benchmark_probabilistic --hours 168 --lang en --min-views 50` | `bench_probabilistic.md` | C |
 
 ---
 
 ## 2. Ingestion : sans vs avec pipelining
-Mêmes dumps, mêmes commandes ; seul le mode d'envoi change : un aller-retour par commande, ou des lots de 1000 en
-`pipeline(transaction=False)`. Les deux modes écrivent des données identiques (vérifié par un test automatique qui
-compare toutes les clés, valeurs et TTL). Le gain attendu vient de la suppression des allers-retours réseau : il croît
-avec la latence vers Redis. **Analyse à rédiger à partir de `bench_ingestion.md`.**
+
+Mêmes 3 dumps (17/11, 0h à 2h), mêmes 73 104 commandes ; seul le mode d'envoi change. Les deux modes écrivent des données
+identiques (66 611 pages, 66 653 clés ; un test automatique compare aussi toutes les clés, valeurs et TTL).
+
+| Mode | Temps Redis | Pages/s | Commandes/s | Mémoire ajoutée |
+|---|---:|---:|---:|---:|
+| Sans pipelining (un aller-retour par commande) | 303,7 s | 219 | 241 | 22,4 Mo |
+| Avec pipelining (lots de 1 000) | 7,2 s | 9 316 | 10 224 | 22,9 Mo |
+
+**Gain : ×42,5.** Sans pipelining, chaque commande attend la réponse avant d'envoyer la suivante, soit environ 4,2 ms par
+aller-retour (Python sous Windows → WSL → Docker). Le pipelining ne paie ce délai qu'une fois par lot de 1 000. Le gain
+croît avec la latence : il serait plus faible avec client et serveur sur la même machine Linux, plus fort vers un Redis
+distant. Sur l'ingestion complète des 7 jours, une heure de dump demande en médiane 12,0 s de nettoyage Python et
+seulement 3,1 s d'écriture Redis : une fois le pipelining en place, **le goulot d'étranglement est le client, pas Redis**.
 
 ---
 
 ## 3. Deux variantes de conception
 
-| | V1 — STRING par article + ZSET | V2 — HASH par (langue, heure) + ZSET |
+| | V1 — STRING par article + ZSET (retenue) | V2 — HASH par (langue, heure) + ZSET |
 |---|---|---|
 | Écriture | `SET` + `ZADD` par article | `HSET` + `ZADD` par article |
 | Lecture d'un article | `GET` | `HGET` |
-| Nombre de clés | ≈ une par article et par heure | quelques clés par heure |
-| TTL | par article | par hash entier (par champ avec Redis ≥ 7.4) |
+| TTL | par article | par hash entier (par champ avec `HEXPIRE`, disponible en Redis 7.4) |
 | Top-K | ZSET (identique) | ZSET (identique) |
 
-Mesures (écriture, lecture p50/p95/p99, nombre de clés, mémoire) : `bench_variants.md`, calculées sur les
-enregistrements d'**un dump réel**. **Décision** : V1 est la variante implémentée par l'ingestion. Justification à
-confronter aux chiffres : TTL fin et lecture O(1) directe contre un nombre de clés (et une mémoire) vraisemblablement
-plus élevés qu'avec V2.
+Mesures sur un dump réel complet (`pageviews-20261117-000000.gz`, 22 586 enregistrements au-dessus de 50 vues),
+rapport B (figure 12) :
+
+| Critère | V1 | V2 |
+|---|---:|---:|
+| Débit d'écriture (ops/s) | 148 948 | 147 413 |
+| Lecture p50 / p95 / p99 (ms) | 0,255 / 0,454 / 0,824 | 0,305 / 0,832 / 1,363 |
+| Nombre de clés | 22 590 | 8 |
+| Mémoire Redis | 3,8 Mo | 3,4 Mo |
+
+**Lecture.** V2 divise le nombre de clés par environ 2 800 et économise 10 % de mémoire (le ZSET, commun aux deux,
+domine l'empreinte), sans gagner en écriture. V1 lit un peu plus vite, surtout sur la queue (p95, p99). Les écarts de
+latence restent faibles et mesurés sur une seule exécution : l'argument décisif est le modèle. V1 donne un TTL et une
+adresse par article ; V2 serait le bon choix si le nombre de clés devenait le problème (par exemple avec un seuil bas).
 
 ---
 
@@ -61,24 +82,34 @@ plus élevés qu'avec V2.
 ### Docker (`docker/docker-compose.yml`)
 | Service | Image | Rôle |
 |---|---|---|
-| `redis` | `redis:7-alpine` | Redis, volume `redis_data`, `--save 60 1`, `--appendonly yes --appendfsync everysec`, `--maxmemory 2gb`, `--maxmemory-policy volatile-ttl` |
+| `redis` | `redis:7.4.12-alpine` (version figée) | Redis, `--maxmemory 3gb`, `--maxmemory-policy noeviction`, `--save ""`, `--appendonly no` |
 | `redis-commander` | `rediscommander/redis-commander` | Visualisation des clés (port 8081) |
 | `api` | construit depuis `docker/Dockerfile` | API REST (port 8000), `REDIS_HOST=redis` |
 
+**Pourquoi 3 Go et `noeviction`.** La configuration d'origine (2 Go, `volatile-ttl`) laissait Redis **effacer des clés
+sans prévenir** dès la 13e heure d'ingestion avec le seuil de 5 vues : le Top-24 h et les moyennes des pics lisaient alors
+des heures disparues comme des zéros. Avec le seuil de 50 vues, les 7 jours occupent **1,86 Go** (pic 2,08 Go,
+3 296 621 clés, 0 éviction). `noeviction` fait **refuser** l'écriture quand la mémoire est pleine : une erreur visible
+plutôt qu'un résultat faux.
+
+**Pourquoi pas de persistance.** Les données se reconstruisent depuis les dumps en cache (`data/raw/`) en environ une
+heure, et les instantanés RDB d'un jeu de près de 2 Go ralentissent l'ingestion. Contrepartie : un redémarrage du
+conteneur vide Redis. En production temps réel, on activerait l'AOF (`appendfsync everysec`, environ 1 s de perte
+maximale).
+
 - Aucun module Redis Stack n'est nécessaire : le HyperLogLog est natif, les autres structures probabilistes sont en Python.
-- `volatile-ttl` : en cas de manque de mémoire, seules les clés avec TTL (les plus proches de l'expiration) sont évincées ;
-  les clés `wiki:meta:*` sont protégées. `--maxmemory` est à adapter à la RAM de la machine : un dump horaire réel contient
-  des millions de lignes.
 - L'API ne lit que les données déjà ingérées ; l'ingestion se lance depuis l'hôte (`python -m src.cli --ingest`).
+- Sous Windows avec Docker installé dans WSL, préfixer les commandes `docker` par `wsl -e`.
 
 ### Git et données
-`.gitignore` exclut `*.gz`, `data/raw/`, `data/processed/` ; `.dockerignore` les exclut de l'image. Les dumps ne
-sont ni versionnés ni partagés sur le Drive : chacun les télécharge (`--download`). Les résultats de benchmark
-(`reports/results/`) sont, eux, versionnés.
+`.gitignore` exclut `*.gz`, `data/raw/`, `data/processed/` ; `.dockerignore` les exclut de l'image. Les dumps ne sont ni
+versionnés ni partagés : chacun les télécharge (`--download`). Les résultats de benchmark (`reports/results/`) et les
+captures (`reports/figures/captures/`) sont versionnés.
 
 ### Reproduction
-README : Redis → dépendances → `--download` → `--ingest` → requêtes/benchmarks. `python -m pytest tests/ -v` pour les
-tests (fixtures de format + `fakeredis`, plus deux tests sur dumps réels s'ils sont présents).
+README : Redis → dépendances → `--download` → `--ingest` (seuil par défaut : 50) → requêtes et benchmarks.
+`python -m pytest tests/ -v` : 27 tests (fixtures au format des dumps + `fakeredis`, plus des tests sur dumps réels s'ils
+sont présents).
 
 ---
 
@@ -86,8 +117,8 @@ tests (fixtures de format + `fakeredis`, plus deux tests sur dumps réels s'ils 
 
 ### 5.1 Sharding
 Redis Cluster répartit les clés sur **16 384 slots** : `slot = CRC16(clé ou hash tag) mod 16384`. Nos clés contiennent
-`{lang}` : toutes les clés d'une langue ont le même slot, ce qui permet `ZUNIONSTORE` et les pipelines multi-clés
-sur une langue sans erreur `CROSSSLOT`. Slots calculés et **vérifiés avec `CLUSTER KEYSLOT` sur Redis 7.0** :
+`{lang}` : toutes les clés d'une langue ont le même slot, ce qui permet `ZUNIONSTORE` et les pipelines multi-clés sur une
+langue sans erreur `CROSSSLOT`. Slots **vérifiés avec `CLUSTER KEYSLOT`** :
 
 | Langue | Slot de `{lang}` |
 |---|---|
@@ -97,34 +128,34 @@ sur une langue sans erreur `CROSSSLOT`. Slots calculés et **vérifiés avec `CL
 | `de` | 15 341 |
 | ZSET global (`wiki:zset:hourly:global:<HEURE>`, sans hash tag) | dépend de l'heure (ex. 3 234 pour `2026-11-17T14`) |
 
-**Conséquence importante.** Avec 3 maîtres à plages égales (0–5460, 5461–10922, 10923–16383), les quatre langues
-tombent dans la **dernière plage** : elles sont sur le même maître, et les deux autres ne portent que les clés globales
-et méta. Le hash tag par langue ne répartit donc pas la charge sur 3 nœuds. Pistes : hash tag par `(langue, heure)`
-(les `ZUNIONSTORE` 24 h nécessitent alors des clés du même slot, à repenser), ou accepter la colocation par langue
-avec plus de langues. Non testé sur un vrai cluster multi-nœuds dans ce projet (un seul nœud en mode cluster a servi à
-vérifier les slots).
+**Conséquence importante.** Avec 3 maîtres à plages égales (0–5460, 5461–10922, 10923–16383), les quatre langues tombent
+dans la **dernière plage** : elles sont sur le même maître, et les deux autres ne portent que les clés globales et méta.
+De plus, l'anglais pèse **75 à 87 % du trafic** selon l'heure : même avec des slots mieux répartis, le maître qui porte
+`{en}` recevrait l'essentiel des écritures. C'est un **point chaud**. Pistes : hash tag par `(langue, heure)` (le
+`ZUNIONSTORE` 24 h devient alors multi-slot et doit être fait côté client), ou découper l'anglais en sous-groupes.
+Non testé sur un vrai cluster multi-nœuds (un seul nœud en mode cluster a servi à vérifier les slots).
 
 ### 5.2 Réplication
-Réplication **asynchrone** maître → réplicas ; un réplica est promu si son maître est jugé en panne. Le délai de détection
-dépend de `cluster-node-timeout` (15 000 ms par défaut, valeur lue sur Redis 7.0). Configuration minimale usuelle : 3 maîtres
+Réplication **asynchrone** maître → réplicas ; un réplica est promu si son maître est jugé en panne. Le délai de
+détection dépend de `cluster-node-timeout` (15 000 ms par défaut). Configuration minimale usuelle : 3 maîtres
 + 3 réplicas. Aucun cluster de ce type n'est déployé par `docker-compose.yml` (une seule instance).
 
 ### 5.3 Persistance
-| Mode | Configuration du projet | Garantie |
+| Mode | Garantie | Dans ce projet |
 |---|---|---|
-| RDB | `--save 60 1` | instantané si au moins 1 modification en 60 s ; perte possible depuis le dernier instantané |
-| AOF | `--appendonly yes --appendfsync everysec` | perte maximale d'environ 1 s d'écritures en cas de crash |
+| RDB (`--save <s> <n>`) | instantané périodique ; perte possible depuis le dernier instantané | désactivé |
+| AOF (`--appendonly yes --appendfsync everysec`) | perte maximale d'environ 1 s d'écritures en cas de crash | désactivé |
 
-Ici les deux sont activés. Les données se reconstruisent en ré-ingérant les dumps (cache local), donc la durabilité
-est peu critique ; l'AOF réduit surtout le temps de ré-ingestion.
+Les deux sont désactivés : la source de vérité est le jeu de dumps Wikimedia, pas Redis. Redis sert ici de **cache de
+calcul reconstructible**.
 
 ### 5.4 Cohérence et théorème CAP
 Redis Cluster **n'offre pas de cohérence forte** : la réplication étant asynchrone, une écriture acquittée peut être perdue
-si le maître tombe avant de l'avoir transmise à un réplica. En cas de partition, le côté qui ne contient pas la majorité des
-maîtres cesse d'accepter des écritures après le délai de `cluster-node-timeout` (comportement de type CP côté minoritaire),
-mais des écritures acquittées peuvent malgré tout être perdues côté majoritaire lors d'un basculement : on ne peut donc pas
-le classer simplement « CP ». Pour ce projet (compteurs recalculables depuis les dumps, avec TTL), cette cohérence
-éventuelle est acceptable.
+si le maître tombe avant de l'avoir transmise à un réplica. En cas de partition, le côté qui ne contient pas la majorité
+des maîtres cesse d'accepter des écritures après `cluster-node-timeout` (comportement de type CP côté minoritaire), mais
+des écritures acquittées peuvent malgré tout être perdues côté majoritaire lors d'un basculement : on ne peut donc pas le
+classer simplement « CP ». Pour ce projet (compteurs recalculables depuis les dumps, avec TTL), cette cohérence éventuelle
+est acceptable.
 
 ---
 
@@ -141,7 +172,7 @@ Comparaison qualitative des primitives utiles au projet (aucune mesure comparati
 | Modèle | clés simples, tout en mémoire | documents JSON | schéma de colonnes | index et mappings |
 
 Redis est retenu parce que les structures du besoin (classement, cardinalité, expiration, union) existent comme
-primitives. Contrepartie : tout est en mémoire, d'où le seuil `MIN_VIEWS_PER_HOUR`, les TTL et la politique d'éviction.
+primitives. Contrepartie : tout est en mémoire, d'où le seuil de 50 vues, les TTL et la limite de 3 Go en `noeviction`.
 
 ---
 
